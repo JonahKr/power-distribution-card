@@ -5,8 +5,12 @@ import { ITEM_EDITOR_TAG } from '../card-tags';
 import { EntitySettings } from '../types';
 import { localize } from '../localize/localize';
 import { PresetList } from '../presets';
-import { HaFormSchema } from './ha-form';
+import { HaFormCondition, HaFormSchema } from './ha-form';
 import { fireEvent, HomeAssistant } from '../utils';
+
+// Conditional fields (HA 2026.8+). Older versions ignore `visible` and show every field.
+const HAS_ENTITY: HaFormCondition = { field: "entity", operator: "exists" };
+const HAS_SECONDARY_ENTITY: HaFormCondition = { field: "secondary_info_entity", operator: "exists" };
 
 const BASE_SCHEMA: HaFormSchema[] = [
   {
@@ -27,7 +31,7 @@ const BASE_SCHEMA: HaFormSchema[] = [
         schema: [
             { name: "name", selector: { text: {} } },
             { name: "icon", selector: { icon: {} } },
-            { name: "attribute", selector: { attribute: {}}, context: { filter_entity: "entity" } },
+            { name: "attribute", selector: { attribute: {}}, context: { filter_entity: "entity" }, visible: HAS_ENTITY },
             { name: "preset", selector: { select: { options: PresetList as any as string[], mode: 'dropdown' } } },
         ]
       },
@@ -64,9 +68,11 @@ const BASE_SCHEMA: HaFormSchema[] = [
     schema: [
       { name: "secondary_info_entity",
         selector: { entity: { domain: "sensor"} } },
-      { name: "secondary_info_attribute", selector: { attribute: {}}, context: { filter_entity: "secondary_info_entity" }},
-      { name: "secondary_info_decimals", selector: { number: { step: 1 } } },
-      { name: "secondary_info_replace_name", type: "boolean"},
+      { name: "secondary_info_attribute", selector: { attribute: {}}, context: { filter_entity: "secondary_info_entity" }, visible: HAS_SECONDARY_ENTITY },
+      // Decimals only apply to the entity state, not to an attribute value
+      { name: "secondary_info_decimals", selector: { number: { step: 1 } },
+        visible: [HAS_SECONDARY_ENTITY, { field: "secondary_info_attribute", operator: "not_exists" }] },
+      { name: "secondary_info_replace_name", type: "boolean", visible: HAS_SECONDARY_ENTITY },
     ]
   },
   {
