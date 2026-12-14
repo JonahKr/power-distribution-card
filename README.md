@@ -15,6 +15,9 @@
 <p align="center">
 <img src="https://user-images.githubusercontent.com/38377070/103143008-389f2480-470e-11eb-945a-68115febef8a.gif"/>
 </p>
+<p align="center">
+<a href="https://jonahkr.github.io/power-distribution-card/"><b>▶ Try the live demo</b></a> – the card running in your browser with simulated sensors, no Home Assistant needed.
+</p>
 
 <br/>
 
