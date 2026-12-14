@@ -1,0 +1,53 @@
+name: "Live demo"
+
+# Builds the card and publishes demo/index.html together with it to GitHub Pages,
+# so the demo loads the card from the same origin (no CORS setup needed).
+# One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions".
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "src/**"
+      - "demo/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/demo.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build and deploy demo
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: latest
+      - name: Build
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+      - name: Assemble site
+        run: |
+          mkdir -p _site
+          cp demo/index.html dist/power-distribution-card.js _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

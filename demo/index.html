@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Power Distribution Card – Live demo</title>
+  <!-- The demo script must load before the card: https://contributors.home-assistant.io/frontend/custom-ui/demo/ -->
+  <script type="module" src="https://demo.home-assistant.io/embed.js"></script>
+  <script type="module" src="./power-distribution-card.js"></script>
+  <style>
+    :root { color-scheme: light dark; font-family: Roboto, system-ui, sans-serif; }
+    body { margin: 0 auto; max-width: 560px; padding: 24px 16px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    h1 { font-size: 1.25rem; margin: 0; }
+    p { line-height: 1.5; }
+    button { font: inherit; padding: 4px 12px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Power Distribution Card</h1>
+    <button id="scheme" type="button">Dark mode</button>
+  </header>
+
+  <ha-embed-provider id="demo">
+    <script type="text/yaml">
+      - entity_id: sensor.home_power
+        state: "-1800"
+        attributes: { friendly_name: Home, unit_of_measurement: W, device_class: power }
+      - entity_id: sensor.solar_power
+        state: "3200"
+        attributes: { friendly_name: Solar, unit_of_measurement: W, device_class: power }
+      - entity_id: sensor.battery_power
+        state: "-600"
+        attributes: { friendly_name: Battery, unit_of_measurement: W, device_class: power }
+      - entity_id: sensor.battery_soc
+        state: "64"
+        attributes: { friendly_name: Battery charge, unit_of_measurement: "%", device_class: battery }
+      - entity_id: sensor.grid_power
+        state: "-800"
+        attributes: { friendly_name: Grid, unit_of_measurement: W, device_class: power }
+      - entity_id: sensor.grid_buy
+        state: "0"
+        attributes: { friendly_name: Grid import, unit_of_measurement: W, device_class: power }
+      - entity_id: sensor.grid_sell
+        state: "800"
+        attributes: { friendly_name: Grid export, unit_of_measurement: W, device_class: power }
+    </script>
+    <ha-embed-card>
+      <script type="text/yaml">
+        type: custom:power-distribution-card
+        title: Live demo
+        animation: flash
+        entities:
+          - entity: sensor.solar_power
+            preset: solar
+          - entity: sensor.grid_power
+            preset: grid
+            grid_buy_entity: sensor.grid_buy
+            grid_sell_entity: sensor.grid_sell
+          - entity: sensor.home_power
+            preset: home
+          - entity: sensor.battery_power
+            preset: battery
+            battery_percentage_entity: sensor.battery_soc
+        center:
+          type: bars
+          bars:
+            - preset: autarky
+              name: Autarky
+            - preset: ratio
+              name: Ratio
+      </script>
+    </ha-embed-card>
+  </ha-embed-provider>
+
+  <p>
+    All values are simulated in your browser and change every few seconds.
+    Positive values are production, negative values are consumption.
+    <a href="https://github.com/JonahKr/power-distribution-card">Back to the repository</a>
+  </p>
+
+  <script type="module">
+    const provider = document.getElementById('demo');
+
+    const schemeButton = document.getElementById('scheme');
+    let dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    const applyScheme = () => {
+      provider.setAttribute('color-scheme', dark ? 'dark' : 'light');
+      document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      schemeButton.textContent = dark ? 'Light mode' : 'Dark mode';
+    };
+    schemeButton.addEventListener('click', () => { dark = !dark; applyScheme(); });
+    applyScheme();
+
+    // Simulate a passing cloud: solar output drifts, the home load wiggles,
+    // the battery absorbs part of the surplus and the grid takes the rest.
+    await customElements.whenDefined('ha-embed-provider');
+    await provider.updateComplete;
+    const mocks = provider.hass.mockEntities;
+    let soc = 64;
+    let t = 0;
+    const set = (id, value) => mocks[id].update({ state: String(Math.round(value)) });
+
+    setInterval(() => {
+      t += 1;
+      const solar = Math.max(0, 2600 + 900 * Math.sin(t / 4) + (Math.random() - 0.5) * 200);
+      const home = 1500 + 400 * Math.sin(t / 3 + 1) + (Math.random() - 0.5) * 150;
+      const surplus = solar - home;
+      // Battery charges from surplus, or covers up to 1.2 kW of deficit while it has charge
+      const battery = surplus > 0
+        ? Math.min(surplus, soc < 100 ? 1000 : 0)
+        : -Math.min(-surplus, soc > 10 ? 1200 : 0);
+      const grid = surplus - battery; // > 0: exported, < 0: imported
+      soc = Math.min(100, Math.max(0, soc + battery / 2000));
+
+      set('sensor.solar_power', solar);
+      set('sensor.home_power', -home);
+      set('sensor.battery_power', -battery);
+      set('sensor.battery_soc', soc);
+      set('sensor.grid_power', -grid);
+      set('sensor.grid_buy', Math.max(0, -grid));
+      set('sensor.grid_sell', Math.max(0, grid));
+    }, 2500);
+  </script>
+</body>
+</html>
