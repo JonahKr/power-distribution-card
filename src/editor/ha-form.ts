@@ -27,6 +27,8 @@ export interface HaFormBaseSchema {
   default?: HaFormData;
   required?: boolean;
   disabled?: boolean;
+  // Field is visible while the condition holds (HA 2026.8+; older versions ignore it and always show the field).
+  visible?: HaFormVisible;
   description?: {
     suffix?: string;
     // This value will be set initially when form is loaded
@@ -34,6 +36,23 @@ export interface HaFormBaseSchema {
   };
   context?: Record<string, string>;
 }
+
+export type HaFormVisible = boolean | HaFormCondition | HaFormCondition[];
+
+export type HaFormConditionOperator = 'eq' | 'not_eq' | 'in' | 'not_in' | 'exists' | 'not_exists';
+
+export interface HaFormFieldCondition {
+  field: string;
+  operator?: HaFormConditionOperator;
+  value?: HaFormData | readonly HaFormData[];
+}
+
+export interface HaFormLogicCondition {
+  condition: 'and' | 'or' | 'not';
+  conditions: readonly HaFormCondition[];
+}
+
+export type HaFormCondition = HaFormFieldCondition | HaFormLogicCondition;
 
 export interface HaFormGridSchema extends HaFormBaseSchema {
   type: "grid";
