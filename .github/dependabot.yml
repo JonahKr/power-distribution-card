@@ -1,6 +1,26 @@
 version: 2
 updates:
+  - package-ecosystem: npm # also handles pnpm-lock.yaml
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # All regular version bumps in one weekly PR
+      npm-dependencies:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      # All security fixes in one PR instead of one per advisory
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
