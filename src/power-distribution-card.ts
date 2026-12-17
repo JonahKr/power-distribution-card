@@ -18,6 +18,7 @@ import { ActionHandlerEvent, handleAction, hasAction, HomeAssistant, LovelaceCar
 import { CARD_TAG, EDITOR_TAG } from './card-tags';
 import { computeCssColor } from './utils/compute-color';
 import { debounce } from './utils/debounce';
+import { deepEqual } from './deep-equal';
 
 console.info(
   `%c POWER-DISTRIBUTION-CARD %c ${version} `,
@@ -58,7 +59,9 @@ export class PowerDistributionCard extends LitElement {
 
   @state() private _config!: PDCConfig;
 
-  @property() private _card!: LovelaceCard;
+  @state() private _card?: LovelaceCard;
+
+  private _cardConfig?: LovelaceCardConfig;
 
   private _resizeObserver?: ResizeObserver;
   @state() private _narrow = false;
@@ -123,8 +126,6 @@ export class PowerDistributionCard extends LitElement {
           ...this._config.center,
           bars: bars,
       };
-    } else if (this._config.center.type == 'card' && this._config.center.card) {
-      this._card = this._createCardElement(this._config.center.card);
     }
 
     //Resize Observer
@@ -132,9 +133,16 @@ export class PowerDistributionCard extends LitElement {
     this._attachObserver();
   }
 
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (changedProps.has('_config')) {
+      this._updateCenterCard();
+    }
+  }
+
   protected updated(changedProps: PropertyValues): void {
     super.updated(changedProps);
-    if (!this._card || (!changedProps.has('hass') && !changedProps.has('editMode'))) {
+    if (!this._card || (!changedProps.has('hass') && !changedProps.has('editMode') && !changedProps.has('_card'))) {
       return;
     }
     if (this.hass) {
@@ -251,7 +259,7 @@ export class PowerDistributionCard extends LitElement {
       case 'card':
         if (this._card) {
           center_panel.push(this._card);
-        } else {
+        } else if (!center.card) {
           console.warn('NO CARD');
         }
         break;
@@ -537,8 +545,35 @@ export class PowerDistributionCard extends LitElement {
     return html`${bars}`;
   }
 
-  private _createCardElement(cardConfig: LovelaceCardConfig) {
-    const element = createThing(cardConfig) as LovelaceCard;
+  private _updateCenterCard(): void {
+    const center = this._config?.center;
+    if (center?.type !== 'card' || !center.card) {
+      this._cardConfig = undefined;
+      this._card = undefined;
+      return;
+    }
+
+    if (this._card && this._cardConfig && deepEqual(this._cardConfig, center.card)) {
+      return;
+    }
+
+    const cardConfig = center.card;
+    this._cardConfig = cardConfig;
+    this._createCardElement(cardConfig).then((element) => {
+      if (this._cardConfig === cardConfig) {
+        this._card = element;
+      }
+    });
+  }
+
+  private async _createCardElement(cardConfig: LovelaceCardConfig): Promise<LovelaceCard> {
+    let element: LovelaceCard;
+    if (window.loadCardHelpers) {
+      const helpers = await window.loadCardHelpers();
+      element = helpers.createCardElement(cardConfig);
+    } else {
+      element = createThing(cardConfig) as LovelaceCard;
+    }
     if (this.hass) {
       element.hass = this.hass;
     }
@@ -553,8 +588,11 @@ export class PowerDistributionCard extends LitElement {
     return element;
   }
 
-  private _rebuildCard(cardElToReplace: LovelaceCard, config: LovelaceCardConfig): void {
-    const newCardEl = this._createCardElement(config);
+  private async _rebuildCard(cardElToReplace: LovelaceCard, config: LovelaceCardConfig): Promise<void> {
+    const newCardEl = await this._createCardElement(config);
+    if (this._cardConfig !== config) {
+      return;
+    }
     if (cardElToReplace.parentElement) {
       cardElToReplace.parentElement.replaceChild(newCardEl, cardElToReplace);
     }

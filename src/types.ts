@@ -1,5 +1,5 @@
 import { PresetType } from './presets';
-import { ActionConfig, LovelaceCardConfig } from './utils';
+import { ActionConfig, LovelaceCard, LovelaceCardConfig } from './utils';
 import { NavigateOptions } from './utils/hass-types/navigate';
 
 declare global {
@@ -107,9 +107,13 @@ export interface EditorTarget extends EventTarget {
 export interface HTMLElementValue extends HTMLElement {
   value: string;
 }
+export interface CardHelpers {
+  createCardElement: (config: LovelaceCardConfig) => LovelaceCard;
+}
+
 declare global {
   interface Window {
-    loadCardHelpers: () => Promise<void>;
+    loadCardHelpers?: () => Promise<CardHelpers>;
     customCards: { type?: string; name?: string; description?: string; preview?: boolean }[];
     ResizeObserver: { new (callback: ResizeObserverCallback): ResizeObserver; prototype: ResizeObserver };
   }
