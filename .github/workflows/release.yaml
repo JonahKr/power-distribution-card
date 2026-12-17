@@ -8,9 +8,11 @@ jobs:
   release:
     name: Prepare release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v2
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           version: latest
       #Building the Js-File
@@ -18,13 +20,12 @@ jobs:
         run: |
           pnpm install
           pnpm run build
-      # Upload build file to the releas as an asset.
-      - name: Upload zip to release
-        uses: svenstaro/upload-release-action@v1-release
-
+      # Upload build file to the release as an asset.
+      - name: Upload card to release
+        uses: svenstaro/upload-release-action@v2
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: /home/runner/work/power-distribution-card/power-distribution-card/dist/power-distribution-card.js
+          file: dist/power-distribution-card.js
           asset_name: power-distribution-card.js
           tag: ${{ github.ref }}
           overwrite: true

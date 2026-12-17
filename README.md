@@ -2,7 +2,7 @@
 [![GitHub package.json version](https://img.shields.io/github/package-json/v/JonahKr/power-distribution-card)](https://github.com/JonahKr/power-distribution-card/blob/master/package.json)
 [![Actions Status](https://github.com/JonahKr/power-distribution-card/workflows/Build/badge.svg)](https://github.com/JonahKr/power-distribution-card/actions)
 [![GitHub license](https://img.shields.io/github/license/JonahKr/power-distribution-card)](https://img.shields.io/github/license/JonahKr/power-distribution-card/blob/master/LICENSE) 
-[![hacs_badge](https://img.shields.io/badge/HACS-Default-orange.svg)](https://github.com/custom-components/hacs)
+[![hacs_badge](https://img.shields.io/badge/HACS-Default-orange.svg)](https://github.com/hacs/integration)
 <a href="https://www.buymeacoffee.com/JonahKr" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-blue.png" alt="Buy Me A Coffee" height="20px" width="83px" ></a>
 <br/>
 
@@ -23,9 +23,11 @@
 <div id="toc">
   <h2> Table of Contents </h2>
   <ul>
+    <!-- ha-marketplace:exclude-start -->
     <li>
       <h3><a href="#installation">Installation</a></h3>
     </li>
+    <!-- ha-marketplace:exclude-end -->
     <li>
       <h3><a href="#configuration">Configuration</a></h3>
       <h4><a href="#presets">Presets</a></h4>
@@ -47,12 +49,21 @@
 <br/>
 
 
+<!-- ha-marketplace:exclude-start -->
 <div id="installation">
 <h1> Installation</h1>
 
-<h2> Installation via <a href="https://hacs.xyz/">HACS</a> <img src="https://img.shields.io/badge/-Recommended-%2303a9f4"/> </h2>
+<h2> Installation via the Marketplace <img src="https://img.shields.io/badge/-Recommended-%2303a9f4"/> </h2>
 
-1. Make sure the [HACS](https://github.com/custom-components/hacs) custom component is installed and working.
+On Home Assistant 2026.11 and newer, HACS is built in as the **Marketplace**:
+
+1. Go to **Settings → Marketplace**.
+2. Search for `Power Distribution Card` (listed under **Dashboard**) and download it.
+3. Refresh your browser.
+
+<h2> Installation via <a href="https://hacs.xyz/">HACS</a> (Home Assistant 2026.10 and older)</h2>
+
+1. Make sure the [HACS](https://github.com/hacs/integration) custom integration is installed and working.
 2. Search for `power-distribution-card` and add it through HACS
 3. Refresh home-assistant.
 
@@ -74,6 +85,7 @@
 </div>
 
 ***
+<!-- ha-marketplace:exclude-end -->
 
 <br/>
 
