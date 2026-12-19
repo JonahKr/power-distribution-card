@@ -1,0 +1,59 @@
+{
+  "common": {
+    "description": "Una tarjeta de Lovelace para visualizar distribuciones de potencia."
+  },
+  "editor": {
+    "actions": {
+      "add": "Añadir",
+      "edit": "Editar",
+      "remove": "Quitar"
+    },
+    "optional": "Opcional",
+    "settings": {
+      "action_settings": "Ajustes de acciones",
+      "animation": "Animación",
+      "autarky": "autarquía",
+      "attribute": "Atributo",
+      "background_color": "Color de fondo",
+      "battery_percentage": "Carga de la batería %",
+      "arrow_color_bigger": "Color de la flecha: por encima del umbral",
+      "arrow_color_equal": "Color de la flecha: igual al umbral",
+      "arrow_color_smaller": "Color de la flecha: por debajo del umbral",
+      "icon_color_bigger": "Color del icono: por encima del umbral",
+      "icon_color_equal": "Color del icono: igual al umbral",
+      "icon_color_smaller": "Color del icono: por debajo del umbral",
+      "calc_excluded": "Excluido de los cálculos",
+      "center": "Centro",
+      "color": "Color",
+      "color_settings": "Ajustes de color",
+      "color_threshold": "Umbral de color",
+      "decimals": "Decimales",
+      "display_abs": "Mostrar valor absoluto",
+      "double_tap_action": "Acción al tocar dos veces",
+      "entities": "Entidades",
+      "entity": "Entidad",
+      "general_settings": "Ajustes generales",
+      "grid_buy": "Compra a la red",
+      "grid_sell": "Venta a la red",
+      "hide_arrows": "Ocultar flechas",
+      "lower_bound": "Límite inferior",
+      "upper_bound": "Límite superior",
+      "preset_settings": "Ajustes del preajuste",
+      "icon": "Icono",
+      "invert_value": "Invertir valor",
+      "name": "Nombre",
+      "preset": "Preajuste",
+      "ratio": "ratio",
+      "secondary_info": "Información secundaria",
+      "secondary_info_entity": "Entidad",
+      "secondary_info_attribute": "Atributo",
+      "secondary_info_replace_name": "Reemplazar nombre",
+      "settings": "Ajustes",
+      "tap_action": "Acción al tocar",
+      "threshold": "Umbral",
+      "title": "Título",
+      "unit_of_display": "Unidad de visualización",
+      "value": "valor"
+    }
+  }
+}

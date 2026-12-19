@@ -2,11 +2,13 @@ import * as en from './languages/en.json';
 import * as de from './languages/de.json';
 import { HaFormSchema } from '../editor/ha-form';
 import * as sk from './languages/sk.json';
+import * as es from './languages/es.json';
 
 const languages = {
   en: en,
   de: de,
   sk: sk,
+  es: es,
 };
 
 /**
