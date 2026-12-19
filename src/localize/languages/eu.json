@@ -1,0 +1,59 @@
+{
+  "common": {
+    "description": "Potentzia-banaketak bistaratzeko Lovelace txartela."
+  },
+  "editor": {
+    "actions": {
+      "add": "Gehitu",
+      "edit": "Editatu",
+      "remove": "Kendu"
+    },
+    "optional": "Aukerakoa",
+    "settings": {
+      "action_settings": "Ekintzen ezarpenak",
+      "animation": "Animazioa",
+      "autarky": "autarkia",
+      "attribute": "Atributua",
+      "background_color": "Atzeko planoaren kolorea",
+      "battery_percentage": "Bateriaren karga %",
+      "arrow_color_bigger": "Geziaren kolorea: atalasetik gora",
+      "arrow_color_equal": "Geziaren kolorea: atalasearen berdina",
+      "arrow_color_smaller": "Geziaren kolorea: atalasetik behera",
+      "icon_color_bigger": "Ikonoaren kolorea: atalasetik gora",
+      "icon_color_equal": "Ikonoaren kolorea: atalasearen berdina",
+      "icon_color_smaller": "Ikonoaren kolorea: atalasetik behera",
+      "calc_excluded": "Kalkuluetatik kanpo utzita",
+      "center": "Erdigunea",
+      "color": "Kolorea",
+      "color_settings": "Kolore-ezarpenak",
+      "color_threshold": "Kolore-atalasea",
+      "decimals": "Hamartarrak",
+      "display_abs": "Bistaratu balio absolutua",
+      "double_tap_action": "Sakatze bikoitzaren ekintza",
+      "entities": "Entitateak",
+      "entity": "Entitatea",
+      "general_settings": "Ezarpen orokorrak",
+      "grid_buy": "Saretik erosia",
+      "grid_sell": "Sarera saldua",
+      "hide_arrows": "Ezkutatu geziak",
+      "lower_bound": "Beheko muga",
+      "upper_bound": "Goiko muga",
+      "preset_settings": "Aurrezarpenaren ezarpenak",
+      "icon": "Ikonoa",
+      "invert_value": "Alderantzikatu balioa",
+      "name": "Izena",
+      "preset": "Aurrezarpena",
+      "ratio": "ratioa",
+      "secondary_info": "Bigarren mailako informazioa",
+      "secondary_info_entity": "Entitatea",
+      "secondary_info_attribute": "Atributua",
+      "secondary_info_replace_name": "Ordeztu izena",
+      "settings": "Ezarpenak",
+      "tap_action": "Sakatzearen ekintza",
+      "threshold": "Atalasea",
+      "title": "Izenburua",
+      "unit_of_display": "Bistaratze-unitatea",
+      "value": "balioa"
+    }
+  }
+}
