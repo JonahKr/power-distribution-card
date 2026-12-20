@@ -14,7 +14,7 @@ import { actionHandler } from './action-handler';
 
 import './editor/editor';
 
-import { ActionHandlerEvent, handleAction, hasAction, HomeAssistant, LovelaceCard, LovelaceCardConfig, registerCustomCard, formatNumber } from './utils';
+import { ActionHandlerEvent, handleAction, hasAction, HomeAssistant, LovelaceCard, LovelaceCardConfig, LovelaceGridOptions, registerCustomCard, formatNumber } from './utils';
 import { CARD_TAG, EDITOR_TAG } from './card-tags';
 import { computeCssColor } from './utils/compute-color';
 import { debounce } from './utils/debounce';
@@ -53,6 +53,28 @@ export class PowerDistributionCard extends LitElement {
         ],
       },
     };
+  }
+
+  /**
+   * Size in the grid of the sections view.
+   * Height follows the content (entity rows + bars), so it is not user-resizable.
+   * Below ~400px the card switches to its narrow layout, so half a section still fits.
+   */
+  public getGridOptions(): LovelaceGridOptions {
+    return {
+      columns: 12,
+      rows: 'auto',
+      min_columns: 6,
+    };
+  }
+
+  /**
+   * Height estimate for the masonry view, in units of 50px.
+   */
+  public getCardSize(): number {
+    const itemRows = Math.max(1, Math.ceil((this._config?.entities?.length ?? 0) / 2));
+    const title = this._config?.title ? 1 : 0;
+    return title + Math.ceil(itemRows * 1.7);
   }
 
   @property({ attribute: false }) public hass!: HomeAssistant;
