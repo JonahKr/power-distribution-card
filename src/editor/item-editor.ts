@@ -1,12 +1,15 @@
 import { LitElement, html, css, CSSResult, nothing } from 'lit';
 import { property } from 'lit/decorators.js';
-import { ITEM_EDITOR_TAG } from '../card-tags';
+import { COLOR_SEGMENTS_EDITOR_TAG, ITEM_EDITOR_TAG } from '../card-tags';
+import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 
 import { EntitySettings } from '../types';
 import { localize } from '../localize/localize';
 import { PresetList } from '../presets';
 import { HaFormCondition, HaFormSchema } from './ha-form';
-import { fireEvent, HomeAssistant } from '../utils';
+import { fireCustomEvent, fireEvent, HomeAssistant } from '../utils';
+import { type ColorSegment, isLegacyColorConfig, toSegments } from '../utils/color-segments';
+import './color-segments-editor';
 
 // Conditional fields (HA 2026.8+). Older versions ignore `visible` and show every field.
 const HAS_ENTITY: HaFormCondition = { field: "entity", operator: "exists" };
@@ -97,28 +100,6 @@ const BASE_SCHEMA: HaFormSchema[] = [
         ]
       }
     ]
-  },
-  {
-    name: "Color Settings",
-    type: "expandable",
-    flatten: true,
-    title: localize('editor.settings.color_settings', true),
-    icon: "mdi:palette",
-    schema: [
-      { name: "color_threshold", selector: { number: { } } },
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "icon_color_bigger", selector: { ui_color: {} } },
-          { name: "arrow_color_bigger", selector: { ui_color: {} } },
-          { name: "icon_color_equal", selector: { ui_color: {} } },
-          { name: "arrow_color_equal", selector: { ui_color: {} } },
-          { name: "icon_color_smaller", selector: { ui_color: {} } },
-          { name: "arrow_color_smaller", selector: { ui_color: {} } },
-        ]
-      }
-    ]
   }
 ];
 
@@ -134,19 +115,6 @@ export class ItemEditor extends LitElement {
   @property({ attribute: false }) config?: EntitySettings;
 
   @property({ attribute: false }) hass?: HomeAssistant;
-
-  private get _flatConfig() {
-    const c = this.config!;
-    return {
-      ...c,
-      icon_color_bigger: c.icon_color?.bigger,
-      icon_color_equal: c.icon_color?.equal,
-      icon_color_smaller: c.icon_color?.smaller,
-      arrow_color_bigger: c.arrow_color?.bigger,
-      arrow_color_equal: c.arrow_color?.equal,
-      arrow_color_smaller: c.arrow_color?.smaller,
-    };
-  }
 
   private get _schema(): HaFormSchema[] {
     const preset = this.config?.preset;
@@ -187,11 +155,42 @@ export class ItemEditor extends LitElement {
     return html`
       <ha-form
         .hass=${this.hass}
-        .data=${this._flatConfig}
+        .data=${this.config}
         .schema=${this._schema}
         .computeLabel=${this._computeLabel}
         @value-changed=${this._formValueChanged}
       ></ha-form>
+      ${this._renderColorSettings()}
+    `;
+  }
+
+  /**
+   * Color settings live outside of ha-form, as ha-form has no field for lists of color segments.
+   * Legacy `{ bigger, equal, smaller }` configs are shown as segments and only rewritten once edited.
+   */
+  private _renderColorSettings() {
+    const config = this.config;
+    if (!config) return nothing;
+    const threshold = config.color_threshold || 0;
+    const colorEditor = (key: 'icon_color' | 'arrow_color') => staticHtml`
+      <${unsafeStatic(COLOR_SEGMENTS_EDITOR_TAG)}
+        .hass=${this.hass}
+        .label=${localize(`editor.settings.${key}`)}
+        .segments=${toSegments(config[key], threshold)}
+        @segments-changed=${(ev: CustomEvent<ColorSegment[] | undefined>) => this._colorChanged(key, ev.detail)}
+      ></${unsafeStatic(COLOR_SEGMENTS_EDITOR_TAG)}>`;
+
+    return html`
+      <ha-expansion-panel outlined class="color-settings">
+        <div slot="header" role="heading" aria-level="3" class="panel-header">
+          <ha-icon icon="mdi:palette"></ha-icon>
+          ${localize('editor.settings.color_settings', true)}
+        </div>
+        <div class="panel-content">
+          <p class="secondary">${localize('editor.color_segments.help')}</p>
+          ${colorEditor('icon_color')} ${colorEditor('arrow_color')}
+        </div>
+      </ha-expansion-panel>
     `;
   }
 
@@ -199,24 +198,45 @@ export class ItemEditor extends LitElement {
     ev.stopPropagation();
     if (!this.config || !this.hass) return;
 
-    const {
-      icon_color_bigger, icon_color_equal, icon_color_smaller,
-      arrow_color_bigger, arrow_color_equal, arrow_color_smaller,
-      ...rest
-    } = ev.detail.value;
+    fireEvent<any>(this, 'config-changed', ev.detail.value);
+  }
 
-    const icon_color = (icon_color_bigger || icon_color_equal || icon_color_smaller)
-      ? { bigger: icon_color_bigger || undefined, equal: icon_color_equal || undefined, smaller: icon_color_smaller || undefined }
-      : undefined;
-    const arrow_color = (arrow_color_bigger || arrow_color_equal || arrow_color_smaller)
-      ? { bigger: arrow_color_bigger || undefined, equal: arrow_color_equal || undefined, smaller: arrow_color_smaller || undefined }
-      : undefined;
+  private _colorChanged(key: 'icon_color' | 'arrow_color', segments: ColorSegment[] | undefined): void {
+    if (!this.config || !this.hass) return;
 
-    fireEvent<any>(this, 'config-changed', { ...rest, icon_color, arrow_color });
+    const config: EntitySettings = { ...this.config, [key]: segments };
+    if (!segments) delete config[key];
+    // color_threshold is only read by the legacy format
+    if (!isLegacyColorConfig(config.icon_color) && !isLegacyColorConfig(config.arrow_color)) {
+      delete config.color_threshold;
+    }
+    fireCustomEvent<EntitySettings>(this, 'config-changed', config);
   }
 
   static get styles(): CSSResult {
     return css`
+      .color-settings {
+        display: block;
+        margin-top: 24px;
+      }
+      .panel-header {
+        display: flex;
+        align-items: center;
+      }
+      .panel-header ha-icon {
+        color: var(--secondary-text-color);
+        margin-inline-end: 8px;
+      }
+      .panel-content {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+        padding: 0 0 8px;
+      }
+      .panel-content .secondary {
+        margin: 0;
+        color: var(--secondary-text-color);
+      }
       .checkbox {
         display: flex;
         align-items: center;

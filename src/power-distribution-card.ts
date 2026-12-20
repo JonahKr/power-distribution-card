@@ -17,6 +17,7 @@ import './editor/editor';
 import { ActionHandlerEvent, handleAction, hasAction, HomeAssistant, LovelaceCard, LovelaceCardConfig, LovelaceGridOptions, registerCustomCard, formatNumber } from './utils';
 import { CARD_TAG, EDITOR_TAG } from './card-tags';
 import { computeCssColor } from './utils/compute-color';
+import { ColorConfig, resolveColor } from './utils/color-segments';
 import { debounce } from './utils/debounce';
 import { deepEqual } from './deep-equal';
 
@@ -336,7 +337,11 @@ export class PowerDistributionCard extends LitElement {
     const uod_split = unit_of_display.charAt(0);
     if (uod_split[0] == 'k') {
       math_value /= 1000;
-    } else if (item.unit_of_display == 'adaptive') {
+    }
+    // Colors compare against the value in the configured unit of display.
+    // For 'adaptive' this is the base unit, so the color ranges don't jump when the display switches to k.
+    const color_value = item.invert_arrow ? math_value * -1 : math_value;
+    if (item.unit_of_display == 'adaptive') {
       //Using the uom suffix enables to adapt the initial unit to the automatic scaling naming
       let uom_suffix = 'W';
       if (item.unit_of_measurement) {
@@ -439,23 +444,8 @@ export class PowerDistributionCard extends LitElement {
     }
 
     // COLOR CHANGE
-    const ct = item.color_threshold || 0;
-    // Icon color dependant on state
-    let icon_color: string | undefined;
-    if (item.icon_color) {
-      if (state > ct) icon_color = item.icon_color.bigger;
-      if (state < ct) icon_color = item.icon_color.smaller;
-      if (state == ct) icon_color = item.icon_color.equal;
-      if (icon_color) icon_color = computeCssColor(icon_color);
-    }
-    // Arrow color
-    let arrow_color: string | undefined;
-    if (item.arrow_color) {
-      if (state > ct) arrow_color = item.arrow_color.bigger;
-      if (state < ct) arrow_color = item.arrow_color.smaller;
-      if (state == ct) arrow_color = item.arrow_color.equal;
-      if (arrow_color) arrow_color = computeCssColor(arrow_color);
-    }
+    const icon_color = this._resolveColor(item.icon_color, color_value, item.color_threshold);
+    const arrow_color = this._resolveColor(item.arrow_color, color_value, item.color_threshold);
 
     return html`
       <item
@@ -495,6 +485,17 @@ export class PowerDistributionCard extends LitElement {
         </value>
       </item>
     `;
+  }
+
+  /**
+   * Resolves a value dependent color config to a CSS color
+   * @param config Segment list or legacy `{ bigger, equal, smaller }` object
+   * @param value The value the color depends on
+   * @param threshold `color_threshold` (legacy format only)
+   */
+  private _resolveColor(config: ColorConfig | undefined, value: number, threshold?: number): string | undefined {
+    const color = resolveColor(config, value, threshold || 0);
+    return color ? computeCssColor(color) : undefined;
   }
 
   /**
