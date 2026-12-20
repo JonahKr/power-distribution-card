@@ -29,13 +29,13 @@
     "format": "biome check --write src"
   },
   "dependencies": {
-    "@formatjs/intl-numberformat": "^9.3.1",
+    "@formatjs/intl-numberformat": "^10.2.1",
     "@mdi/js": "^7.4.47",
-    "lit": "3.3.2"
+    "lit": "3.3.3"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "typescript": "6.0.2",
+    "typescript": "7.1.2",
     "vite": "^8.4.4"
   }
 }
