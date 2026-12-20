@@ -319,6 +319,7 @@ export class PowerDistributionCardEditor extends LitElement {
         .edit-icon,
         .add-icon {
           --mdc-icon-button-size: 36px;
+          --ha-icon-button-size: 36px;
           color: var(--secondary-text-color);
         }
         .secondary {
