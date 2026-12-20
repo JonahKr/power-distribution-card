@@ -5,7 +5,7 @@ export { getLovelace } from './get-lovelace';
 export * from './hass-types/handle-action';
 export * from './hass-types/has-action';
 export * from './hass-types/action_handler';
-export { ActionConfig } from './hass-types/action';
+export type { ActionConfig } from './hass-types/action';
 export * from './hass-types/event';
 export * from './hass-types/homeassistant';
 export * from './hass-types/lovelace';
