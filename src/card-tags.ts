@@ -1,5 +1,5 @@
-// Build-time constant injected by rollup: '-dev' in watch mode, '' in production.
-// Never edit this value manually — change the rollup config or npm scripts instead.
+// Build-time constant injected by Vite: '-dev' in development mode, '' in production.
+// Never edit this value manually — change vite.config.ts or package.json scripts instead.
 declare const __DEV_SUFFIX__: string;
 
 export const CARD_TAG = `power-distribution-card${__DEV_SUFFIX__}`;
