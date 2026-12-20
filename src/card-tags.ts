@@ -8,4 +8,4 @@ export const ITEM_EDITOR_TAG = `${CARD_TAG}-item-editor`;
 export const BAR_EDITOR_TAG = `${CARD_TAG}-bar-editor`;
 export const ITEMS_EDITOR_TAG = `${CARD_TAG}-items-editor`;
 export const ACTION_HANDLER_TAG = `action-handler${__DEV_SUFFIX__}-power-distribution-card`;
-export const COLOR_SEGMENTS_EDITOR_TAG = `${CARD_TAG}-color-segments-editor`;
+export const COLOR_RULES_EDITOR_TAG = `${CARD_TAG}-color-rules-editor`;

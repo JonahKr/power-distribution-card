@@ -1,6 +1,7 @@
 import { LitElement, html, css, CSSResult, nothing } from 'lit';
 import { property } from 'lit/decorators.js';
-import { COLOR_SEGMENTS_EDITOR_TAG, ITEM_EDITOR_TAG } from '../card-tags';
+import { mdiArrowRight, mdiPaletteOutline } from '@mdi/js';
+import { COLOR_RULES_EDITOR_TAG, ITEM_EDITOR_TAG } from '../card-tags';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 
 import { EntitySettings } from '../types';
@@ -8,8 +9,10 @@ import { localize } from '../localize/localize';
 import { PresetList } from '../presets';
 import { HaFormCondition, HaFormSchema } from './ha-form';
 import { fireCustomEvent, fireEvent, HomeAssistant } from '../utils';
-import { type ColorSegment, isLegacyColorConfig, toSegments } from '../utils/color-segments';
-import './color-segments-editor';
+import { type ColorRule, isLegacyColorConfig, legacyToRules, roundForCompare, toRules } from '../utils/color-rules';
+import './color-rules-editor';
+
+type ColorKey = 'icon_color' | 'arrow_color';
 
 // Conditional fields (HA 2026.8+). Older versions ignore `visible` and show every field.
 const HAS_ENTITY: HaFormCondition = { field: "entity", operator: "exists" };
@@ -55,6 +58,7 @@ const BASE_SCHEMA: HaFormSchema[] = [
             { name: "decimals", selector: { number: { step: 1} } },
             { name: "invert_value", type: "boolean"},
             { name: "display_abs", type: "boolean"},
+            { name: "color_ignore_sign", type: "boolean"},
             { name: "hide_arrows", type: "boolean"},
             { name: "calc_excluded", type: "boolean"},
             { name: "threshold", selector: { number: { } } },
@@ -165,32 +169,71 @@ export class ItemEditor extends LitElement {
   }
 
   /**
-   * Color settings live outside of ha-form, as ha-form has no field for lists of color segments.
-   * Legacy `{ bigger, equal, smaller }` configs are shown as segments and only rewritten once edited.
+   * Unit and values the colors compare against, mirroring the card:
+   * base unit (k prefix removed, kW values scaled to W), invert_value, threshold and invert_arrow applied.
+   */
+  private _colorValues(config: EntitySettings): { unit: string; compared?: number; shown?: number } {
+    const stateObj = config.entity ? this.hass?.states[config.entity] : undefined;
+    const uom = String(config.unit_of_measurement || stateObj?.attributes.unit_of_measurement || 'W');
+    const unit = uom.charAt(0) === 'k' ? uom.substring(1) : uom;
+    if (!stateObj) return { unit };
+
+    let num = Number(config.attribute ? stateObj.attributes[config.attribute] : stateObj.state);
+    if (Number.isNaN(num)) return { unit };
+    if (config.threshold && Math.abs(num) < config.threshold) num = 0;
+    num *= (config.invert_value ? -1 : 1) * (uom.charAt(0) === 'k' ? 1000 : 1);
+
+    const signed = roundForCompare(config.invert_arrow ? -num : num);
+    const compared = config.color_ignore_sign ? Math.abs(signed) : signed;
+    const shown = roundForCompare(config.display_abs ? Math.abs(num) : num);
+    return { unit, compared, shown };
+  }
+
+  /** Rules for the editor; legacy configs are converted (their threshold is in the unit of display). */
+  private _rulesFor(config: EntitySettings, key: ColorKey): ColorRule[] {
+    const value = config[key];
+    if (!isLegacyColorConfig(value)) return toRules(value);
+    const kilo = (config.unit_of_display || 'W').charAt(0) === 'k';
+    return legacyToRules(value, (config.color_threshold || 0) * (kilo ? 1000 : 1));
+  }
+
+  /**
+   * Legacy configs with 'adaptive' display compare a scaled value against color_threshold,
+   * which the converted rules can't show faithfully: don't claim which row is active then.
+   */
+  private _legacyMismatch(config: EntitySettings, key: ColorKey): boolean {
+    return isLegacyColorConfig(config[key]) && config.unit_of_display === 'adaptive' && !!config.color_threshold;
+  }
+
+  /**
+   * Color settings live outside of ha-form, as ha-form has no inline editor for lists of color rules.
+   * Legacy `{ bigger, equal, smaller }` configs are shown as rules and only rewritten once edited.
    */
   private _renderColorSettings() {
     const config = this.config;
     if (!config) return nothing;
-    const threshold = config.color_threshold || 0;
-    const colorEditor = (key: 'icon_color' | 'arrow_color') => staticHtml`
-      <${unsafeStatic(COLOR_SEGMENTS_EDITOR_TAG)}
+    const { unit, compared, shown } = this._colorValues(config);
+    const iconRules = this._rulesFor(config, 'icon_color');
+
+    const colorEditor = (key: ColorKey, iconPath: string, copyRules?: ColorRule[]) => staticHtml`
+      <${unsafeStatic(COLOR_RULES_EDITOR_TAG)}
+        class="color-rules"
         .hass=${this.hass}
-        .label=${localize(`editor.settings.${key}`)}
-        .segments=${toSegments(config[key], threshold)}
-        @segments-changed=${(ev: CustomEvent<ColorSegment[] | undefined>) => this._colorChanged(key, ev.detail)}
-      ></${unsafeStatic(COLOR_SEGMENTS_EDITOR_TAG)}>`;
+        .header=${localize(`editor.settings.${key}`)}
+        .iconPath=${iconPath}
+        .rules=${key === 'icon_color' ? iconRules : this._rulesFor(config, key)}
+        .unit=${unit}
+        .currentValue=${this._legacyMismatch(config, key) ? undefined : compared}
+        .shownValue=${shown}
+        .legacy=${isLegacyColorConfig(config[key])}
+        .copyRules=${copyRules}
+        .copyLabel=${localize('editor.colors.use_icon_colors')}
+        @rules-changed=${(ev: CustomEvent<ColorRule[] | undefined>) => this._colorChanged(key, ev.detail)}
+      ></${unsafeStatic(COLOR_RULES_EDITOR_TAG)}>`;
 
     return html`
-      <ha-expansion-panel outlined class="color-settings">
-        <div slot="header" role="heading" aria-level="3" class="panel-header">
-          <ha-icon icon="mdi:palette"></ha-icon>
-          ${localize('editor.settings.color_settings', true)}
-        </div>
-        <div class="panel-content">
-          <p class="secondary">${localize('editor.color_segments.help')}</p>
-          ${colorEditor('icon_color')} ${colorEditor('arrow_color')}
-        </div>
-      </ha-expansion-panel>
+      ${colorEditor('icon_color', mdiPaletteOutline)}
+      ${colorEditor('arrow_color', mdiArrowRight, iconRules)}
     `;
   }
 
@@ -201,11 +244,11 @@ export class ItemEditor extends LitElement {
     fireEvent<any>(this, 'config-changed', ev.detail.value);
   }
 
-  private _colorChanged(key: 'icon_color' | 'arrow_color', segments: ColorSegment[] | undefined): void {
+  private _colorChanged(key: ColorKey, rules: ColorRule[] | undefined): void {
     if (!this.config || !this.hass) return;
 
-    const config: EntitySettings = { ...this.config, [key]: segments };
-    if (!segments) delete config[key];
+    const config: EntitySettings = { ...this.config, [key]: rules };
+    if (!rules) delete config[key];
     // color_threshold is only read by the legacy format
     if (!isLegacyColorConfig(config.icon_color) && !isLegacyColorConfig(config.arrow_color)) {
       delete config.color_threshold;
@@ -215,27 +258,9 @@ export class ItemEditor extends LitElement {
 
   static get styles(): CSSResult {
     return css`
-      .color-settings {
+      .color-rules {
         display: block;
         margin-top: 24px;
-      }
-      .panel-header {
-        display: flex;
-        align-items: center;
-      }
-      .panel-header ha-icon {
-        color: var(--secondary-text-color);
-        margin-inline-end: 8px;
-      }
-      .panel-content {
-        display: flex;
-        flex-direction: column;
-        gap: 24px;
-        padding: 0 0 8px;
-      }
-      .panel-content .secondary {
-        margin: 0;
-        color: var(--secondary-text-color);
       }
       .checkbox {
         display: flex;

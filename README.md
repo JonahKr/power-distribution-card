@@ -336,6 +336,7 @@ There are alot of settings you can customize your sensors with:
 | `attribute`                | string        | deferredWatts                | A Sensor can have multiple attributes. If one of them is your desired value to display, add it here. |
 | `arrow_color`              | list          | [see below](#colors)         | Color of the arrow depending on the value. See [Value dependent colors](#colors). |
 | `calc_excluded`            | boolean       | true                         | If the Item should be excluded from ratio/autarky calculations. |
+| `color_ignore_sign`        | boolean       | true                         | Compare the absolute value for `icon_color` and `arrow_color`. See [Value dependent colors](#colors). |
 | `color_threshold`          | number        | 0, -100, 420.69              | Only for the legacy `{bigger, equal, smaller}` color format: the value at which the coloring switches. (default: 0) |
 | `consumer`                 | boolean       | true                         | Marks this entity as a power consumer. Negative values contribute to the consumption total used by autarky/ratio bars. |
 | `decimals`                 | number        | 0, 2                         | The Number of Decimals shown. (default: 2) |
@@ -374,8 +375,8 @@ entities:
     preset: battery
     icon_color:
       - color: red     # below 0
-      - value: 0       # exactly 0: default color
-      - color: green   # above 0
+      - from: 0
+        color: green   # 0 and above
 ```
 
 </div>
@@ -385,54 +386,54 @@ entities:
 
 ## Value dependent colors 🎨
 
-`icon_color` and `arrow_color` take a list of segments which is read like a number line, from low to high values:
+`icon_color` and `arrow_color` take a list of rules, just like the `segments` of Home Assistant's gauge card. The order of the rules doesn't matter.
 
-- An entry **with** a `value` is a *threshold*. Its optional `color` is used for exactly that value.
-- An entry **without** a `value` is a *range*. Its `color` is used for all values between the threshold before it and the threshold after it (or below the first / above the last threshold).
-
-Values and colors not covered by any entry keep the default color.
-Thresholds have to be in ascending order.
-The value the colors are compared against is the one in your `unit_of_display` (`W` or `kW`; `adaptive` uses the base unit) with `invert_arrow` applied, but before `display_abs`.
-Colors can be any CSS color or a Home Assistant theme color like `red`, `amber` or `primary`.
-
-| Setting  | type   | description |
+| Key      | type   | description |
 | -------- |:------:| :---------- |
-| `color`  | string | The color of this range / threshold. |
-| `value`  | number | Makes the entry a threshold at this value. |
-
-For example red below -5, orange at exactly -5, yellow in between, lime at exactly 5 and green above:
-
-```yaml
-arrow_color:
-  - color: red
-  - value: -5
-    color: orange
-  - color: yellow
-  - value: 5
-    color: lime
-  - color: green
-```
-
-Thresholds don't need a color, so you can also just split ranges.
-This colors a solar panel red below 100 W, yellow up to 1000 W and green above:
+| `from`   | number | Start of a range (inclusive). The range ends where the next higher `from` starts. A rule **without** `from` colors everything below the lowest `from`. |
+| `equals` | number | Colors exactly this value. Wins over the ranges, e.g. for an idle value of `0`. |
+| `color`  | string | Any CSS color or Home Assistant color name like `red`, `amber` or `primary`. Without `color` the default color is used. |
 
 ```yaml
 icon_color:
-  - color: red
-  - value: 100
-  - color: yellow
-  - value: 1000
-  - color: green
+  - color: red        # below -1000 W
+  - from: -1000
+    color: yellow     # -1000 W up to -500 W
+  - from: -500        # -500 W up to 100 W: default color
+  - from: 100
+    color: green      # 100 W up to 500 W
+  - from: 500
+    color: yellow
+  - from: 1000
+    color: red        # 1000 W and above
+  - equals: 0
+    color: grey       # exactly 0 W
 ```
 
-Keep in mind that consumers usually report negative values (that is what sets the arrow direction), so their thresholds are negative as well, e.g. `value: -700` for a consumption of 700 W.
+Which value is compared:
+- Values are in the **base unit** of the sensor, e.g. **W**, also for `kW` sensors and regardless of `unit_of_display`. So `from: 1500` means 1.5 kW.
+- The value is **signed**: as for the arrows, consumers usually have negative values even though the card displays `700 W`. `invert_value` and `invert_arrow` are applied.
+- Set `color_ignore_sign: true` on the entity to compare the absolute value instead. Then a house consumption can simply be colored like this:
 
-In the visual editor the same list is shown under *Color Settings*: use **+** next to a range to split it with a new threshold.
+```yaml
+color_ignore_sign: true
+icon_color:
+  - color: green      # below 300 W
+  - from: 300
+    color: lime
+  - from: 500
+    color: yellow
+  - from: 700
+    color: red        # 700 W and above
+```
+
+`equals` compares the exact value, so combine it with the `threshold` option to snap tiny values to `0`.
+In the visual editor, the colors are under *Icon color* and *Arrow color*, which also show the current value and which color it uses.
 
 <details>
 <summary>Legacy format</summary>
 
-The old object format still works and is shown as segments in the visual editor. It compares the value against `color_threshold` (default: 0):
+The old object format still works. It compares the value in the `unit_of_display` against `color_threshold` (default: 0):
 
 ```yaml
 color_threshold: 0
@@ -447,12 +448,13 @@ is the same as
 ```yaml
 icon_color:
   - color: red
-  - value: 0
+  - from: 0
+    color: green
+  - equals: 0
     color: grey
-  - color: green
 ```
 
-Once you change the colors in the visual editor, they are saved in the new format.
+The visual editor shows old configs in the new format, but only saves them in the new format once you change the colors.
 </details>
 
 </div>

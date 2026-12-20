@@ -17,7 +17,7 @@ import './editor/editor';
 import { ActionHandlerEvent, handleAction, hasAction, HomeAssistant, LovelaceCard, LovelaceCardConfig, LovelaceGridOptions, registerCustomCard, formatNumber } from './utils';
 import { CARD_TAG, EDITOR_TAG } from './card-tags';
 import { computeCssColor } from './utils/compute-color';
-import { ColorConfig, resolveColor } from './utils/color-segments';
+import { ColorConfig, isLegacyColorConfig, legacyToRules, resolveColor, roundForCompare, toRules } from './utils/color-rules';
 import { debounce } from './utils/debounce';
 import { deepEqual } from './deep-equal';
 
@@ -120,18 +120,25 @@ export class PowerDistributionCard extends LitElement {
     });
 
     this._config = _config;
+    // setConfig runs again after every change in the editor, after firstUpdated
+    if (this.hass) this._inferEntityUnits();
+  }
+
+  /**
+   * unit-of-measurement Auto Configuration from hass element
+   */
+  private _inferEntityUnits(): void {
+    this._config.entities = this._config.entities.map((item) => {
+      if (!item.entity || item.unit_of_measurement) return item;
+      const hass_uom = this._state({ entity: item.entity, attribute: 'unit_of_measurement' }) as string;
+      return { ...item, unit_of_measurement: hass_uom || 'W' };
+    });
   }
 
   public firstUpdated(): void {
     const _config = this._config;
 
-    //unit-of-measurement Auto Configuration from hass element
-    _config.entities.forEach((item, index) => {
-      if (item.entity && !item.unit_of_measurement) {
-        const hass_uom = this._state({ entity: item.entity, attribute: 'unit_of_measurement' }) as string;
-        this._config.entities[index].unit_of_measurement = hass_uom || 'W';
-      }
-    });
+    this._inferEntityUnits();
 
     // Applying the same to bars
     if (_config.center.type == 'bars' && _config.center.bars) {
@@ -337,11 +344,7 @@ export class PowerDistributionCard extends LitElement {
     const uod_split = unit_of_display.charAt(0);
     if (uod_split[0] == 'k') {
       math_value /= 1000;
-    }
-    // Colors compare against the value in the configured unit of display.
-    // For 'adaptive' this is the base unit, so the color ranges don't jump when the display switches to k.
-    const color_value = item.invert_arrow ? math_value * -1 : math_value;
-    if (item.unit_of_display == 'adaptive') {
+    } else if (item.unit_of_display == 'adaptive') {
       //Using the uom suffix enables to adapt the initial unit to the automatic scaling naming
       let uom_suffix = 'W';
       if (item.unit_of_measurement) {
@@ -444,8 +447,10 @@ export class PowerDistributionCard extends LitElement {
     }
 
     // COLOR CHANGE
-    const icon_color = this._resolveColor(item.icon_color, color_value, item.color_threshold);
-    const arrow_color = this._resolveColor(item.arrow_color, color_value, item.color_threshold);
+    // New format: base unit (e.g. W), independent of unit_of_display. Legacy format: unchanged behaviour.
+    const color_value = roundForCompare(item.invert_arrow ? value * -1 : value);
+    const icon_color = this._resolveColor(item, item.icon_color, color_value, state);
+    const arrow_color = this._resolveColor(item, item.arrow_color, color_value, state);
 
     return html`
       <item
@@ -489,12 +494,22 @@ export class PowerDistributionCard extends LitElement {
 
   /**
    * Resolves a value dependent color config to a CSS color
-   * @param config Segment list or legacy `{ bigger, equal, smaller }` object
-   * @param value The value the color depends on
-   * @param threshold `color_threshold` (legacy format only)
+   * @param config Rule list or legacy `{ bigger, equal, smaller }` object
+   * @param value Signed value in the base unit (used by the rule list)
+   * @param legacyValue Signed value in the unit of display (used by the legacy format, compared to color_threshold)
    */
-  private _resolveColor(config: ColorConfig | undefined, value: number, threshold?: number): string | undefined {
-    const color = resolveColor(config, value, threshold || 0);
+  private _resolveColor(
+    item: EntitySettings,
+    config: ColorConfig | undefined,
+    value: number,
+    legacyValue: number,
+  ): string | undefined {
+    if (!config) return undefined;
+    const legacy = isLegacyColorConfig(config);
+    let v = legacy ? legacyValue : value;
+    if (item.color_ignore_sign) v = Math.abs(v);
+    const rules = legacy ? legacyToRules(config, item.color_threshold || 0) : toRules(config);
+    const color = resolveColor(rules, v);
     return color ? computeCssColor(color) : undefined;
   }
 

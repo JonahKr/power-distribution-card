@@ -1,6 +1,6 @@
 import { PresetType } from './presets';
 import { ActionConfig, LovelaceCard, LovelaceCardConfig } from './utils';
-import type { ColorConfig } from './utils/color-segments';
+import type { ColorConfig } from './utils/color-rules';
 import { NavigateOptions } from './utils/hass-types/navigate';
 
 declare global {
@@ -30,6 +30,8 @@ export interface EntitySettings extends presetFeatures {
   consumer?: boolean;
   /** Only used by the legacy `{ bigger, equal, smaller }` color format */
   color_threshold?: number;
+  /** Compare the absolute value for icon_color / arrow_color */
+  color_ignore_sign?: boolean;
   decimals?: number;
   display_abs?: boolean;
   double_tap_action?: ActionConfig;
