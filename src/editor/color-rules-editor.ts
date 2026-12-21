@@ -1,4 +1,4 @@
-import { mdiContentCopy, mdiDelete, mdiPlus } from '@mdi/js';
+import { mdiChevronDown, mdiChevronUp, mdiContentCopy, mdiDelete, mdiPlus } from '@mdi/js';
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -7,9 +7,8 @@ import { deepEqual } from '../deep-equal';
 import { localize } from '../localize/localize';
 import { fireCustomEvent, formatNumber, type HomeAssistant } from '../utils';
 import { type ColorRule, cleanColor, findRule, isExactRule, rangeStart } from '../utils/color-rules';
-import type { Selector } from './ha-form';
-
-const COLOR_SELECTOR: Selector = { ui_color: {} };
+import { computeCssColor } from '../utils/compute-color';
+import type { HaFormSchema } from './ha-form';
 
 type RowKind = 'base' | 'range' | 'exact';
 
@@ -27,6 +26,21 @@ function valueKey(value: number | string | undefined): string {
   return typeof value === 'string' && (value.trim() === '' || Number.isNaN(num)) ? `s:${value}` : `n:${num}`;
 }
 
+/** Position on the value scale; text values (e.g. "on") go to the top */
+function sortValue(row: Row): number {
+  if (row.kind === 'base') return -Infinity;
+  const num = Number(row.value);
+  return typeof row.value === 'string' && (row.value.trim() === '' || Number.isNaN(num)) ? Infinity : num;
+}
+
+/** Display order: high values on top. At the same value the range is shown above the exact value. */
+function compareRows(a: Row, b: Row): number {
+  const diff = sortValue(b) - sortValue(a);
+  if (diff !== 0 && !Number.isNaN(diff)) return diff;
+  if (a.kind !== b.kind) return a.kind === 'exact' ? 1 : -1;
+  return a.id - b.id;
+}
+
 /** localize() with `{name}` placeholders */
 function t(key: string, vars: Record<string, string | number> = {}): string {
   let text = localize(`editor.colors.${key}`);
@@ -37,8 +51,10 @@ function t(key: string, vars: Record<string, string | number> = {}): string {
 }
 
 /**
- * Edits one value dependent color config (a list of color rules) like Home Assistant's gauge segments:
- * a base color, ranges with a start value and exact values.
+ * Edits one value dependent color config (a list of color rules, like Home Assistant's gauge segments).
+ *
+ * Shown as a compact legend: one line per range with a color stripe (together they form a vertical scale,
+ * high values on top) and exact values as dots between them. Clicking a line opens its fields in place.
  *
  * Fires `rules-changed` with the new rule list (or undefined when nothing is configured).
  */
@@ -70,11 +86,15 @@ export class ColorRulesEditor extends LitElement {
 
   @state() private _rows: Row[] = [];
 
+  /** The line which is opened for editing */
+  @state() private _openId?: number;
+
+  /** Position of the open line, kept while editing so the line doesn't jump around while typing */
+  private _openIndex = 0;
+
   private _lastEmitted?: ColorRule[];
 
   private _nextId = 0;
-
-  private _clearedIds = new Set<number>();
 
   private _expanded?: boolean;
 
@@ -87,42 +107,34 @@ export class ColorRulesEditor extends LitElement {
       (previous === undefined || !deepEqual(this.rules, previous))
     ) {
       this._rows = this._buildRows(this.rules ?? []);
+      this._openId = undefined;
     }
     if (this._expanded === undefined) this._expanded = (this.rules ?? []).length > 0;
   }
 
   private _buildRows(rules: ColorRule[]): Row[] {
     let base: Row | undefined;
-    const ranges: Row[] = [];
-    const exacts: Row[] = [];
+    const rows: Row[] = [];
     for (const rule of rules) {
       const color = cleanColor(rule.color);
       if (isExactRule(rule)) {
         const value = typeof rule.equals === 'boolean' ? (rule.equals ? 'on' : 'off') : rule.equals;
-        exacts.push({ id: this._nextId++, kind: 'exact', value, color });
+        rows.push({ id: this._nextId++, kind: 'exact', value, color });
         continue;
       }
       const start = rangeStart(rule);
       if (start === undefined) continue; // invalid `from`, ignored by the card as well
       if (start === -Infinity) base = { id: this._nextId++, kind: 'base', color };
-      else ranges.push({ id: this._nextId++, kind: 'range', value: start, color });
+      else rows.push({ id: this._nextId++, kind: 'range', value: start, color });
     }
-    if (ranges.length && !base) base = { id: this._nextId++, kind: 'base' };
-    return [...(base ? [base] : []), ...this._sorted(ranges), ...this._sorted(exacts)];
-  }
-
-  private _sorted(rows: Row[]): Row[] {
-    return [...rows].sort((a, b) => {
-      const av = Number(a.value);
-      const bv = Number(b.value);
-      if (Number.isNaN(av) || Number.isNaN(bv)) return String(a.value).localeCompare(String(b.value));
-      return av - bv;
-    });
+    if (rows.some((r) => r.kind === 'range') && !base) base = { id: this._nextId++, kind: 'base' };
+    return base ? [...rows, base] : rows;
   }
 
   private _rowsToRules(rows: Row[], keepEmptyBase = false): ColorRule[] {
     const rules: ColorRule[] = [];
-    for (const row of rows) {
+    // Saved like the gauge editor does: lowest first
+    for (const row of [...rows].sort((a, b) => compareRows(b, a))) {
       const color = row.color ? { color: row.color } : {};
       if (row.kind === 'base') {
         if (row.color || keepEmptyBase) rules.push(color);
@@ -136,9 +148,9 @@ export class ColorRulesEditor extends LitElement {
   }
 
   private _setRows(rows: Row[]): void {
-    // Without ranges an uncolored base row has no purpose
+    // Without ranges an uncolored base line has no purpose
     const hasRanges = rows.some((r) => r.kind === 'range');
-    this._rows = rows.filter((r) => r.kind !== 'base' || hasRanges || r.color);
+    this._rows = rows.filter((r) => r.kind !== 'base' || hasRanges || r.color || r.id === this._openId);
     const rules = this._rowsToRules(this._rows);
     this._lastEmitted = rules;
     fireCustomEvent<ColorRule[] | undefined>(this, 'rules-changed', rules.length ? rules : undefined);
@@ -146,6 +158,28 @@ export class ColorRulesEditor extends LitElement {
 
   private _updateRow(id: number, changes: Partial<Row>): void {
     this._setRows(this._rows.map((row) => (row.id === id ? { ...row, ...changes } : row)));
+  }
+
+  /** Rows in display order; the open line stays where it was when it was opened. */
+  private _displayRows(): Row[] {
+    const open = this._rows.find((r) => r.id === this._openId);
+    const others = this._rows.filter((r) => r !== open).sort(compareRows);
+    if (open) others.splice(Math.min(this._openIndex, others.length), 0, open);
+    return others;
+  }
+
+  private _open(row: Row | undefined): void {
+    if (!row || row.id === this._openId) {
+      this._openId = undefined;
+    } else {
+      // Index in the sorted list without the previously open line
+      this._openId = undefined;
+      this._openIndex = this._displayRows().indexOf(row);
+      this._openId = row.id;
+    }
+    // Drop an uncolored base line that only existed while it was open (it's not part of the rules anyway)
+    const hasRanges = this._rows.some((r) => r.kind === 'range');
+    this._rows = this._rows.filter((r) => r.kind !== 'base' || hasRanges || r.color || r.id === this._openId);
   }
 
   private _fmt(value: number | string | undefined): string {
@@ -157,29 +191,41 @@ export class ColorRulesEditor extends LitElement {
     return this.unit && typeof value === 'number' ? `${this._fmt(value)} ${this.unit}` : this._fmt(value);
   }
 
-  private get _rangeRows(): Row[] {
-    return this._rows.filter((r) => r.kind === 'range');
-  }
-
   /** The row whose color currently applies */
   private _activeRow(): Row | undefined {
     if (this.currentValue === undefined || Number.isNaN(this.currentValue)) return undefined;
     const rules = this._rowsToRules(this._rows, true);
     const rule = findRule(rules, this.currentValue);
-    return rule ? this._rows[rules.indexOf(rule)] : undefined;
+    if (!rule) return undefined;
+    // _rowsToRules sorts; map back by kind and value
+    return this._rows.find((row) =>
+      isExactRule(rule)
+        ? row.kind === 'exact' && valueKey(row.value) === valueKey(rule.equals as number | string)
+        : rangeStart(rule) === -Infinity
+          ? row.kind === 'base'
+          : row.kind === 'range' && row.value === rangeStart(rule),
+    );
   }
 
   private _rangeText(row: Row): string {
-    const starts = this._rangeRows.map((r) => r.value as number);
+    const starts = this._rows.filter((r) => r.kind === 'range').map((r) => r.value as number);
     if (row.kind === 'base') {
       if (!starts.length) return t('all_values');
       return t('below', { value: this._withUnit(Math.min(...starts)) });
     }
-    if (row.kind === 'exact') return t('at', { value: this._withUnit(row.value) });
+    if (row.kind === 'exact') return t('exactly', { value: this._withUnit(row.value) });
     const from = row.value as number;
     const higher = starts.filter((s) => s > from);
     if (!higher.length) return t('above', { from: this._withUnit(from) });
     return t('between', { from: this._fmt(from), to: this._withUnit(Math.min(...higher)) });
+  }
+
+  private _colorName(color: string | undefined): string {
+    if (!color) return t('default_color');
+    const translated = this.hass?.localize?.(`ui.components.color-picker.colors.${color}`);
+    if (translated) return translated;
+    const name = color.replace(/-/g, ' ');
+    return name.charAt(0).toUpperCase() + name.slice(1);
   }
 
   private _summary(): string {
@@ -196,45 +242,29 @@ export class ColorRulesEditor extends LitElement {
     if (!this.hass) return nothing;
 
     const active = this._activeRow();
-    const rangeRows = this._rows.filter((r) => r.kind !== 'exact');
-    const exactRows = this._rows.filter((r) => r.kind === 'exact');
-    const empty = this._rows.length === 0;
+    const rows = this._displayRows();
+    const empty = rows.length === 0;
 
     return html`
       <ha-expansion-panel outlined .header=${this.header} .secondary=${this._summary()} .expanded=${this._expanded}>
         <ha-svg-icon slot="leading-icon" .path=${this.iconPath}></ha-svg-icon>
         <div class="content">
           ${this.legacy ? html`<ha-alert alert-type="info">${t('legacy')}</ha-alert>` : nothing}
-          ${this._renderCurrentValue(active)}
+          ${this._renderCurrentValue()}
           ${empty ? html`<p class="empty">${t('empty')}</p>` : nothing}
           ${
-            rangeRows.length
-              ? html`<div class="rows">
+            empty
+              ? nothing
+              : html`<div class="list">
                 ${repeat(
-                  rangeRows,
+                  rows,
                   (row) => row.id,
-                  (row) => this._renderRow(row, row === active),
+                  (row) => this._renderItem(row, row === active),
                 )}
               </div>`
-              : nothing
-          }
-          ${
-            exactRows.length
-              ? html`<div class="section">
-                <div class="section-title">${t('exact_title')}</div>
-                <div class="section-help">${t('exact_help')}</div>
-              </div>
-              <div class="rows">
-                ${repeat(
-                  exactRows,
-                  (row) => row.id,
-                  (row) => this._renderRow(row, row === active),
-                )}
-              </div>`
-              : nothing
           }
           <div class="actions">
-            <ha-button appearance="filled" @click=${this._addRange}>
+            <ha-button appearance="plain" @click=${this._addRange}>
               <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>${t('add_range')}
             </ha-button>
             <ha-button appearance="plain" @click=${this._addExact}>
@@ -253,46 +283,77 @@ export class ColorRulesEditor extends LitElement {
     `;
   }
 
-  private _renderCurrentValue(active: Row | undefined) {
+  private _renderCurrentValue() {
     const value = this.currentValue;
     if (value === undefined || Number.isNaN(value)) return nothing;
     const shown = this.shownValue !== undefined && this.shownValue !== value ? this.shownValue : undefined;
-    return html`<div class="current">
-      <span>${t('current_value')} <b>${this._withUnit(value)}</b></span>
-      ${shown !== undefined ? html`<span>${t('shown_as', { value: this._withUnit(shown) })}</span>` : nothing}
-      ${active ? html`<span>· ${t('uses', { range: this._rangeText(active) })}</span>` : nothing}
-    </div>`;
+    return html`<p class="current">
+      ${t('current_value')} <b>${this._withUnit(value)}</b>${
+        shown !== undefined ? html` · ${t('shown_as', { value: this._withUnit(shown) })}` : nothing
+      }
+    </p>`;
   }
 
-  private _renderRow(row: Row, active: boolean): TemplateResult {
-    const isBase = row.kind === 'base';
-    const duplicate = !isBase && this._isDuplicate(row);
-    const canDelete = !isBase || this._rangeRows.length === 0;
+  private _renderItem(row: Row, active: boolean): TemplateResult {
+    const open = row.id === this._openId;
+    const color = row.color ? computeCssColor(row.color) : undefined;
+    const marker =
+      row.kind === 'exact'
+        ? html`<span class="marker"><span class="dot ${color ? '' : 'none'}" style=${color ? `background:${color}` : ''}></span></span>`
+        : html`<span class="stripe ${color ? '' : 'none'}" style=${color ? `background:${color}` : ''}></span>`;
     return html`
       <div
-        class="row ${isBase ? 'base' : ''} ${active ? 'active' : ''}"
-        data-id=${row.id}
+        class="item ${row.kind} ${open ? 'open' : ''}"
+        role="button"
+        tabindex="0"
+        aria-expanded=${open ? 'true' : 'false'}
         aria-current=${active ? 'true' : 'false'}
+        @click=${() => this._open(row)}
+        @keydown=${(ev: KeyboardEvent) => {
+          if (ev.target !== ev.currentTarget || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+          ev.preventDefault();
+          this._open(row);
+        }}
       >
-        ${isBase ? nothing : this._renderValueField(row)}
-        <ha-selector
-          class="color"
+        ${marker}
+        <div class="text">
+          <div class="primary">${this._rangeText(row)}</div>
+          <div class="secondary">${this._colorName(row.color)}</div>
+        </div>
+        ${active ? html`<span class="now">${t('now')}</span>` : nothing}
+        <ha-svg-icon class="chevron" .path=${open ? mdiChevronUp : mdiChevronDown}></ha-svg-icon>
+      </div>
+      ${open ? this._renderEdit(row) : nothing}
+    `;
+  }
+
+  private _renderEdit(row: Row): TemplateResult {
+    const colorField: HaFormSchema = { name: 'color', selector: { ui_color: {} } };
+    let schema: HaFormSchema[];
+    if (row.kind === 'base') {
+      schema = [colorField];
+    } else {
+      const name = row.kind === 'exact' ? 'equals' : 'from';
+      // Exact values from YAML may be text (e.g. "on"), everything else is a number
+      const valueField: HaFormSchema =
+        typeof row.value === 'number'
+          ? { name, selector: { number: { mode: 'box', step: 'any' } } }
+          : { name, selector: { text: {} } };
+      schema = [{ type: 'grid', name: '', schema: [valueField, colorField] }];
+    }
+    const data = { color: row.color ?? '', [row.kind === 'exact' ? 'equals' : 'from']: row.value };
+    const canDelete = row.kind !== 'base' || !this._rows.some((r) => r.kind === 'range');
+    const duplicate = row.kind !== 'base' && this._isDuplicate(row);
+
+    return html`
+      <div class="edit">
+        <ha-form
           .hass=${this.hass}
-          .selector=${COLOR_SELECTOR}
-          .value=${row.color ?? ''}
-          .label=${this._rangeText(row)}
-          @value-changed=${(ev: CustomEvent) => this._colorChanged(ev, row)}
-        ></ha-selector>
-        ${
-          canDelete
-            ? html`<ha-icon-button
-              class="delete"
-              .label=${t(row.kind === 'exact' ? 'delete_exact' : 'delete_range')}
-              .path=${mdiDelete}
-              @click=${() => this._delete(row)}
-            ></ha-icon-button>`
-            : nothing
-        }
+          .data=${data}
+          .schema=${schema}
+          .computeLabel=${this._computeLabel}
+          @value-changed=${(ev: CustomEvent) => this._formChanged(ev, row)}
+        ></ha-form>
         ${
           duplicate
             ? html`<div class="error">
@@ -300,108 +361,86 @@ export class ColorRulesEditor extends LitElement {
             </div>`
             : nothing
         }
+        <div class="edit-actions">
+          ${
+            canDelete
+              ? html`<ha-button appearance="plain" variant="danger" @click=${() => this._delete(row)}>
+                <ha-svg-icon slot="start" .path=${mdiDelete}></ha-svg-icon>
+                ${t(row.kind === 'exact' ? 'delete_exact' : 'delete_range')}
+              </ha-button>`
+              : html`<span></span>`
+          }
+          <ha-button appearance="plain" @click=${() => this._open(undefined)}>${t('done')}</ha-button>
+        </div>
       </div>
     `;
   }
 
-  private _renderValueField(row: Row): TemplateResult {
-    // Exact values from YAML may be text (e.g. "on"), everything else is a number
-    const numeric = typeof row.value === 'number';
-    const selector: Selector = numeric
-      ? { number: { mode: 'box', step: 'any', unit_of_measurement: this.unit || undefined } }
-      : { text: {} };
-    return html`<ha-selector
-      class="value"
-      .hass=${this.hass}
-      .selector=${selector}
-      .value=${row.value}
-      .label=${t(row.kind === 'exact' ? 'value' : 'from')}
-      .required=${true}
-      @value-changed=${(ev: CustomEvent) => this._valueChanged(ev, row, numeric)}
-      @focusout=${this._valueBlur}
-    ></ha-selector>`;
-  }
+  private _computeLabel = (schema: HaFormSchema): string => {
+    if (schema.name === 'color') return t('color');
+    const label = t(schema.name === 'from' ? 'starts_at' : 'value');
+    return this.unit ? `${label} (${this.unit})` : label;
+  };
 
   private _isDuplicate(row: Row): boolean {
-    const index = this._rows.indexOf(row);
     const key = valueKey(row.value);
-    return this._rows.some((other, i) => i < index && other.kind === row.kind && valueKey(other.value) === key);
+    return this._rows.some((other) => other !== row && other.kind === row.kind && valueKey(other.value) === key);
   }
 
-  private _colorChanged(ev: CustomEvent, row: Row): void {
+  private _formChanged(ev: CustomEvent, row: Row): void {
     ev.stopPropagation();
-    this._updateRow(row.id, { color: cleanColor(ev.detail.value) });
-  }
-
-  private _valueChanged(ev: CustomEvent, row: Row, numeric: boolean): void {
-    ev.stopPropagation();
-    const raw = ev.detail.value;
-    if (raw === undefined || raw === null || raw === '') {
-      // Keep the last valid value; the field shows it again once it loses focus
-      this._clearedIds.add(row.id);
-      return;
+    const data = ev.detail.value as { color?: string; from?: unknown; equals?: unknown };
+    const changes: Partial<Row> = { color: cleanColor(data.color) };
+    if (row.kind !== 'base') {
+      const raw = row.kind === 'exact' ? data.equals : data.from;
+      // Keep the last valid value while the field is empty or incomplete
+      if (raw !== undefined && raw !== null && raw !== '') {
+        if (typeof row.value === 'number') {
+          const num = Number(raw);
+          if (Number.isFinite(num)) changes.value = num;
+        } else {
+          changes.value = String(raw);
+        }
+      }
     }
-    this._clearedIds.delete(row.id);
-    if (numeric) {
-      const value = Number(raw);
-      if (!Number.isFinite(value)) return;
-      this._updateRow(row.id, { value });
-    } else {
-      this._updateRow(row.id, { value: String(raw) });
-    }
-  }
-
-  private _valueBlur(ev: FocusEvent): void {
-    // Moving within the lists (e.g. to the color of the same row or a delete button) must not move rows around
-    const to = ev.relatedTarget as Element | null;
-    if (to && this.shadowRoot?.contains(to) && to.closest('.rows')) return;
-    if (this._clearedIds.size) {
-      // Re-create rows whose field was cleared, so they show their (unchanged) value again
-      this._rows = this._rows.map((row) => (this._clearedIds.has(row.id) ? { ...row, id: this._nextId++ } : row));
-      this._clearedIds.clear();
-    }
-    this._sortRows();
-  }
-
-  /** Rows are only re-sorted when focus leaves the lists, never while typing. */
-  private _sortRows(): void {
-    const base = this._rows.filter((r) => r.kind === 'base');
-    const sorted = [
-      ...base,
-      ...this._sorted(this._rows.filter((r) => r.kind === 'range')),
-      ...this._sorted(this._rows.filter((r) => r.kind === 'exact')),
-    ];
-    if (sorted.some((row, i) => row !== this._rows[i])) this._setRows(sorted);
+    this._updateRow(row.id, changes);
   }
 
   private _addRange(): void {
-    const starts = this._rangeRows.map((r) => r.value as number);
+    const starts = this._rows.filter((r) => r.kind === 'range').map((r) => r.value as number);
     const value = starts.length ? Math.max(...starts) + 100 : 0;
     const row: Row = { id: this._nextId++, kind: 'range', value };
-    const rows = [...this._rows];
-    if (!rows.some((r) => r.kind === 'base')) rows.unshift({ id: this._nextId++, kind: 'base' });
-    const firstExact = rows.findIndex((r) => r.kind === 'exact');
-    rows.splice(firstExact === -1 ? rows.length : firstExact, 0, row);
+    const rows = [...this._rows, row];
+    if (!rows.some((r) => r.kind === 'base')) rows.push({ id: this._nextId++, kind: 'base' });
     this._expanded = true;
+    this._openId = undefined;
+    this._rows = rows;
+    this._openIndex = this._displayRows().indexOf(row);
+    this._openId = row.id;
     this._setRows(rows);
   }
 
   private _addExact(): void {
     const used = this._rows.filter((r) => r.kind === 'exact').map((r) => Number(r.value));
     const value = used.includes(0) ? Math.max(...used.filter((v) => !Number.isNaN(v))) + 1 : 0;
+    const row: Row = { id: this._nextId++, kind: 'exact', value };
     this._expanded = true;
-    this._setRows([...this._rows, { id: this._nextId++, kind: 'exact', value }]);
+    this._openId = undefined;
+    this._rows = [...this._rows, row];
+    this._openIndex = this._displayRows().indexOf(row);
+    this._openId = row.id;
+    this._setRows(this._rows);
   }
 
   private _delete(row: Row): void {
+    this._openId = undefined;
     this._setRows(this._rows.filter((r) => r !== row));
   }
 
   private _copy(): void {
     if (!this.copyRules?.length) return;
-    const rules = structuredClone(this.copyRules);
-    this._rows = this._buildRows(rules);
-    this._setRows(this._rows);
+    this._openId = undefined;
+    this._setRows(this._buildRows(structuredClone(this.copyRules)));
   }
 
   static styles = css`
@@ -418,87 +457,138 @@ export class ColorRulesEditor extends LitElement {
       color: var(--secondary-text-color);
     }
     .content {
-      container-type: inline-size;
       display: flex;
       flex-direction: column;
       gap: var(--ha-space-3, 12px);
-      padding: var(--ha-space-3, 12px);
+      padding: var(--ha-space-1, 4px) var(--ha-space-3, 12px) var(--ha-space-2, 8px);
     }
     .current,
-    .empty,
-    .section-help {
+    .empty {
       margin: 0;
       font-size: var(--ha-font-size-s, 12px);
       color: var(--secondary-text-color);
     }
     .empty {
       font-size: var(--ha-font-size-m, 14px);
-    }
-    .current span {
-      white-space: nowrap;
+      line-height: 1.4;
     }
     .current b {
       font-weight: var(--ha-font-weight-medium, 500);
       color: var(--primary-text-color);
     }
-    .rows {
-      display: flex;
-      flex-direction: column;
-      gap: var(--ha-space-2, 8px);
-    }
-    .row {
-      display: grid;
-      grid-template-columns: minmax(96px, 128px) minmax(0, 1fr) 48px;
-      column-gap: var(--ha-space-2, 8px);
-      align-items: center;
+
+    /* Legend list */
+    .list {
+      border: 1px solid var(--divider-color);
       border-radius: var(--ha-border-radius-md, 8px);
+      overflow: hidden;
     }
-    .row.base .color {
-      grid-column: 1 / 3;
+    .item {
+      display: flex;
+      align-items: center;
+      gap: var(--ha-space-3, 12px);
+      min-height: 52px;
+      padding-inline: 10px var(--ha-space-2, 8px);
+      cursor: pointer;
+      outline: none;
+      position: relative;
     }
-    .row.active {
-      background: rgba(var(--rgb-primary-color), 0.12);
-      box-shadow: 0 0 0 var(--ha-space-1, 4px) rgba(var(--rgb-primary-color), 0.12);
+    .item.exact {
+      min-height: 44px;
     }
-    .delete {
-      grid-column: 3;
+    .list > * + * {
+      border-top: 1px solid var(--divider-color);
+    }
+    .item:hover {
+      background: rgba(var(--rgb-primary-text-color, 0, 0, 0), 0.04);
+    }
+    .item:focus-visible {
+      box-shadow: inset 0 0 0 2px var(--primary-color);
+    }
+    .item.open,
+    .edit {
+      background: rgba(var(--rgb-primary-color), 0.08);
+    }
+    .stripe {
+      align-self: stretch;
+      width: 6px;
+      flex: none;
+    }
+    .marker {
+      align-self: stretch;
+      width: 6px;
+      flex: none;
+      position: relative;
+    }
+    .dot {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 14px;
+      height: 14px;
+      margin: -7px 0 0 -7px;
+      border-radius: 50%;
+      border: 2px solid var(--card-background-color, var(--primary-background-color));
+      box-shadow: 0 0 0 1px var(--divider-color);
+    }
+    .stripe.none,
+    .dot.none {
+      background: repeating-linear-gradient(135deg, transparent 0 3px, var(--secondary-text-color) 3px 4px);
+      opacity: 0.6;
+    }
+    .text {
+      flex: 1;
+      min-width: 0;
+      padding: var(--ha-space-2, 8px) 0;
+    }
+    .primary {
+      font-size: var(--ha-font-size-m, 14px);
+      color: var(--primary-text-color);
+      font-variant-numeric: tabular-nums;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .secondary {
+      font-size: var(--ha-font-size-s, 12px);
       color: var(--secondary-text-color);
     }
+    .now {
+      flex: none;
+      padding: 2px var(--ha-space-2, 8px);
+      border-radius: var(--ha-border-radius-pill, 9999px);
+      font-size: 11px;
+      font-weight: var(--ha-font-weight-medium, 500);
+      color: var(--primary-color);
+      background: rgba(var(--rgb-primary-color), 0.14);
+      white-space: nowrap;
+    }
+    .chevron {
+      flex: none;
+      color: var(--secondary-text-color);
+    }
+
+    /* Inline editor of the open line */
+    .edit {
+      /* fields line up with the text of the lines */
+      padding: var(--ha-space-3, 12px) var(--ha-space-3, 12px) var(--ha-space-1, 4px) 28px;
+    }
+    .edit-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: var(--ha-space-2, 8px);
+    }
     .error {
-      grid-column: 1 / 3;
-      padding: var(--ha-space-1, 4px) var(--ha-space-4, 16px) 0;
+      margin-top: var(--ha-space-1, 4px);
+      padding: 0 var(--ha-space-4, 16px);
       font-size: var(--ha-font-size-s, 12px);
       color: var(--error-color);
-    }
-    .section-title {
-      font-size: var(--ha-font-size-m, 14px);
-      font-weight: var(--ha-font-weight-medium, 500);
-      color: var(--primary-text-color);
     }
     .actions {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--ha-space-2, 8px);
-    }
-    /* Narrow editors: value above color, delete next to both */
-    @container (max-width: 420px) {
-      .row {
-        grid-template-columns: minmax(0, 1fr) 48px;
-        row-gap: var(--ha-space-2, 8px);
-      }
-      .row .value,
-      .row .color,
-      .row.base .color,
-      .error {
-        grid-column: 1;
-      }
-      .delete {
-        grid-column: 2;
-        grid-row: 1 / span 2;
-      }
-      .rows {
-        gap: var(--ha-space-6, 24px);
-      }
+      gap: var(--ha-space-1, 4px);
     }
   `;
 }
