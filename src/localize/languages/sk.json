@@ -9,7 +9,7 @@
       "remove": "Odobrať"
     },
     "colors": {
-      "above": "od {from}",
+      "above": "Od {from}",
       "add_exact": "Pridať presnú hodnotu",
       "add_range": "Pridať rozsah",
       "all_values": "Všetky hodnoty",
@@ -25,10 +25,8 @@
       "empty": "Používa predvolenú farbu. Pridajte rozsahy na farbenie podľa hodnoty, napr. červená pod 0 a zelená od 0.",
       "exactly": "Presne {value}",
       "legacy": "Prevedené zo starého nastavenia menšie / rovné / väčšie. Vaša konfigurácia zostane nezmenená, kým tu niečo neupravíte.",
-      "now": "Teraz",
-      "shown_as": "(zobrazené ako {value})",
+      "shown_as": "zobrazené ako {value}",
       "starts_at": "Začína od",
-      "summary_default": "Predvolená farba",
       "summary_exact": "1 presná hodnota",
       "summary_exacts": "Presné hodnoty: {count}",
       "summary_range": "1 rozsah",

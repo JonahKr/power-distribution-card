@@ -9,7 +9,7 @@
       "remove": "Entfernen"
     },
     "colors": {
-      "above": "ab {from}",
+      "above": "Ab {from}",
       "add_exact": "Exakten Wert hinzufügen",
       "add_range": "Bereich hinzufügen",
       "all_values": "Alle Werte",
@@ -25,10 +25,8 @@
       "empty": "Verwendet die Standardfarbe. Füge Bereiche hinzu, um nach Wert einzufärben, z. B. rot unter 0 und grün ab 0.",
       "exactly": "Genau {value}",
       "legacy": "Aus der alten Einstellung kleiner / gleich / größer übernommen. Deine Konfiguration bleibt unverändert, bis du hier etwas bearbeitest.",
-      "now": "Aktuell",
-      "shown_as": "(angezeigt als {value})",
+      "shown_as": "angezeigt als {value}",
       "starts_at": "Beginnt bei",
-      "summary_default": "Standardfarbe",
       "summary_exact": "1 exakter Wert",
       "summary_exacts": "{count} exakte Werte",
       "summary_range": "1 Bereich",

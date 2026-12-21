@@ -86,7 +86,7 @@ export function normalizeExact(value: unknown): string | number | undefined {
  * Converts the legacy `{ bigger, equal, smaller }` object into rules.
  * The result colors values exactly like the legacy logic did (> / == / < threshold).
  */
-function legacyToRules(legacy: LegacyColorConfig, threshold = 0): ColorRule[] {
+function legacyToRules(legacy: LegacyColorConfig, threshold: number): ColorRule[] {
   const smaller = cleanColor(legacy.smaller);
   const equal = cleanColor(legacy.equal);
   const bigger = cleanColor(legacy.bigger);
@@ -149,5 +149,5 @@ export function resolveColor(rules: ColorRule[], value: unknown): string | undef
 
 /** Removes floating point noise (e.g. 1.005 kW * 1000 = 1004.9999999999999 W) before comparing. */
 export function roundForCompare(value: number): number {
-  return Math.round(value * 1e6) / 1e6 || 0;
+  return Math.round(value * 1e6) / 1e6 + 0; // + 0 turns -0 into 0
 }

@@ -428,7 +428,7 @@ icon_color:
 ```
 
 `equals` compares the exact value, so combine it with the `threshold` option to snap tiny values to `0`.
-In the visual editor, the colors are under *Icon color* and *Arrow color*, which also show the current value and which color it uses.
+In the visual editor, the colors are under *Icon color* and *Arrow color*, which also show the current value.
 
 <details>
 <summary>Legacy format</summary>

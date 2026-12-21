@@ -185,22 +185,15 @@ export class ItemEditor extends LitElement {
 
     const signed = roundForCompare(config.invert_arrow ? -num : num);
     const compared = config.color_ignore_sign ? Math.abs(signed) : signed;
-    const shown = roundForCompare(config.display_abs ? Math.abs(num) : num);
+    // The card shows absolute values by default for items with a preset
+    const shown = roundForCompare((config.display_abs ?? !!config.preset) ? Math.abs(num) : num);
     return { unit, compared, shown };
   }
 
   /** Rules for the editor; legacy configs are converted (their threshold is in the unit of display). */
   private _rulesFor(config: EntitySettings, key: ColorKey): ColorRule[] {
     const kilo = config.unit_of_display?.charAt(0) === 'k';
-    return toRules(config[key], (config.color_threshold || 0) * (kilo ? 1000 : 1));
-  }
-
-  /**
-   * Legacy configs with 'adaptive' display compare a scaled value against color_threshold,
-   * which the converted rules can't show faithfully: don't claim which row is active then.
-   */
-  private _legacyMismatch(config: EntitySettings, key: ColorKey): boolean {
-    return isLegacyColorConfig(config[key]) && config.unit_of_display === 'adaptive' && !!config.color_threshold;
+    return toRules(config[key], roundForCompare((config.color_threshold || 0) * (kilo ? 1000 : 1)));
   }
 
   /**
@@ -211,7 +204,6 @@ export class ItemEditor extends LitElement {
     const config = this.config;
     if (!config) return nothing;
     const { unit, compared, shown } = this._colorValues(config);
-    const iconRules = this._rulesFor(config, 'icon_color');
 
     const colorEditor = (key: ColorKey, iconPath: string, copyRules?: ColorRule[]) => staticHtml`
       <${unsafeStatic(COLOR_RULES_EDITOR_TAG)}
@@ -219,19 +211,18 @@ export class ItemEditor extends LitElement {
         .hass=${this.hass}
         .header=${localize(`editor.settings.${key}`)}
         .iconPath=${iconPath}
-        .rules=${key === 'icon_color' ? iconRules : this._rulesFor(config, key)}
+        .rules=${this._rulesFor(config, key)}
         .unit=${unit}
-        .currentValue=${this._legacyMismatch(config, key) ? undefined : compared}
+        .currentValue=${compared}
         .shownValue=${shown}
         .legacy=${isLegacyColorConfig(config[key])}
         .copyRules=${copyRules}
-        .copyLabel=${localize('editor.colors.use_icon_colors')}
         @rules-changed=${(ev: CustomEvent<ColorRule[] | undefined>) => this._colorChanged(key, ev.detail)}
       ></${unsafeStatic(COLOR_RULES_EDITOR_TAG)}>`;
 
     return html`
       ${colorEditor('icon_color', mdiPaletteOutline)}
-      ${colorEditor('arrow_color', mdiArrowRight, iconRules)}
+      ${colorEditor('arrow_color', mdiArrowRight, this._rulesFor(config, 'icon_color'))}
     `;
   }
 
@@ -257,7 +248,6 @@ export class ItemEditor extends LitElement {
   static get styles(): CSSResult {
     return css`
       .color-rules {
-        display: block;
         margin-top: 24px;
       }
       .checkbox {

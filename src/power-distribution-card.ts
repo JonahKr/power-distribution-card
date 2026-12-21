@@ -506,7 +506,7 @@ export class PowerDistributionCard extends LitElement {
   ): string | undefined {
     if (!config) return undefined;
     const v = isLegacyColorConfig(config) ? legacyValue : value;
-    const color = resolveColor(toRules(config, item.color_threshold), item.color_ignore_sign ? Math.abs(v) : v);
+    const color = resolveColor(toRules(config, item.color_threshold || 0), item.color_ignore_sign ? Math.abs(v) : v);
     return color ? computeCssColor(color) : undefined;
   }
 
