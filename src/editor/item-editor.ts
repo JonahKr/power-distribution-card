@@ -79,7 +79,6 @@ const BASE_SCHEMA: HaFormSchema[] = [
       { name: "secondary_info_decimals", selector: { number: { step: 1 } },
         visible: [HAS_SECONDARY_ENTITY, { field: "secondary_info_attribute", operator: "not_exists" }] },
       { name: "secondary_info_replace_name", type: "boolean", visible: HAS_SECONDARY_ENTITY },
-      { name: "secondary_info_icon_color", type: "boolean", visible: HAS_SECONDARY_ENTITY },
     ]
   },
   {
@@ -106,6 +105,9 @@ const BASE_SCHEMA: HaFormSchema[] = [
     ]
   }
 ];
+
+// Shown in the icon color section, once there is a secondary info
+const SECONDARY_COLOR_SCHEMA: HaFormSchema[] = [{ name: "secondary_info_icon_color", type: "boolean" }];
 
 const PRESET_LABEL_MAP: Record<string, string> = {
   battery_percentage_entity: 'battery_percentage',
@@ -234,7 +236,17 @@ export class ItemEditor extends LitElement {
           .legacy=${isLegacyColorConfig(config[key])}
           .copyRules=${copyRules}
           @rules-changed=${(ev: CustomEvent<ColorRule[] | undefined>) => this._colorChanged(key, ev.detail)}
-        ></${unsafeStatic(COLOR_RULES_EDITOR_TAG)}>`;
+        >${
+          key === 'icon_color' && config.secondary_info_entity
+            ? html`<ha-form
+              .hass=${this.hass}
+              .data=${config}
+              .schema=${SECONDARY_COLOR_SCHEMA}
+              .computeLabel=${({ name }: HaFormSchema) => localize(`editor.settings.${name}`)}
+              @value-changed=${this._formValueChanged}
+            ></ha-form>`
+            : nothing
+        }</${unsafeStatic(COLOR_RULES_EDITOR_TAG)}>`;
     };
 
     return html`

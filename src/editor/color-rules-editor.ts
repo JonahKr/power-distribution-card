@@ -206,6 +206,7 @@ export class ColorRulesEditor extends LitElement {
         <ha-svg-icon slot="leading-icon" .path=${this.iconPath}></ha-svg-icon>
         <div class="content">
           ${this.legacy ? html`<ha-alert alert-type="info">${t('legacy')}</ha-alert>` : nothing}
+          <slot></slot>
           ${this._renderCurrentValue()}
           ${
             empty
