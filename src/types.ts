@@ -30,8 +30,6 @@ export interface EntitySettings extends presetFeatures {
   consumer?: boolean;
   /** Only used by the legacy `{ bigger, equal, smaller }` color format */
   color_threshold?: number;
-  /** Compare the absolute value for icon_color / arrow_color */
-  color_ignore_sign?: boolean;
   decimals?: number;
   display_abs?: boolean;
   double_tap_action?: ActionConfig;
@@ -47,6 +45,8 @@ export interface EntitySettings extends presetFeatures {
   secondary_info_attribute?: string;
   secondary_info_decimals?: number;
   secondary_info_entity?: string;
+  /** Compare `icon_color` with the secondary info instead of the main value */
+  secondary_info_icon_color?: boolean;
   secondary_info_replace_name?: boolean;
   tap_action?: ActionConfig;
   threshold?: number;

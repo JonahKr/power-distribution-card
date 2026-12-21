@@ -66,7 +66,7 @@ export class ColorRulesEditor extends LitElement {
   @property() unit = '';
 
   /** The value the colors currently compare against */
-  @property({ attribute: false }) currentValue?: number;
+  @property({ attribute: false }) currentValue?: number | string;
 
   /** The value the card currently shows */
   @property({ attribute: false }) shownValue?: number;
@@ -335,10 +335,11 @@ export class ColorRulesEditor extends LitElement {
     this._setRows(this._rows.map((r) => (r.id === row.id ? { ...r, value, color } : r)));
   }
 
-  /** Adds a line above the highest one of its kind and opens it */
+  /** Adds a line above the highest one of its kind, or for the current text (e.g. "on"), and opens it */
   private _add(kind: 'range' | 'exact', step: number): void {
     const used = this._rows.filter((r) => r.kind === kind && typeof r.value === 'number').map(position);
-    const row: Row = { id: this._nextId++, kind, value: used.length ? Math.max(...used) + step : 0 };
+    const text = kind === 'exact' && typeof this.currentValue === 'string' && this.currentValue;
+    const row: Row = { id: this._nextId++, kind, value: text || (used.length ? Math.max(...used) + step : 0) };
     this._setRows([...this._rows, row]);
     this._toggle(row);
   }

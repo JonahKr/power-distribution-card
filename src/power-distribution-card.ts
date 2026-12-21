@@ -449,7 +449,10 @@ export class PowerDistributionCard extends LitElement {
     // COLOR CHANGE
     // New format: base unit (e.g. W), independent of unit_of_display. Legacy format: unchanged behaviour.
     const color_value = roundForCompare(item.invert_arrow ? value * -1 : value);
-    const icon_color = this._resolveColor(item, item.icon_color, color_value, state);
+    const icon_color =
+      item.secondary_info_icon_color && item.secondary_info_entity
+        ? this._resolveColor(item, item.icon_color, this._state({ entity: item.secondary_info_entity, attribute: item.secondary_info_attribute }))
+        : this._resolveColor(item, item.icon_color, color_value, state);
     const arrow_color = this._resolveColor(item, item.arrow_color, color_value, state);
 
     return html`
@@ -495,19 +498,18 @@ export class PowerDistributionCard extends LitElement {
   /**
    * Resolves a value dependent color config to a CSS color
    * @param config Rule list or legacy `{ bigger, equal, smaller }` object
-   * @param value Signed value in the base unit (used by the rule list)
+   * @param value Signed value in the base unit or the raw secondary info (used by the rule list)
    * @param legacyValue Signed value in the unit of display (used by the legacy format, compared to color_threshold)
    */
   private _resolveColor(
     item: EntitySettings,
     config: ColorConfig | undefined,
-    value: number,
-    legacyValue: number,
+    value: unknown,
+    legacyValue = value,
   ): string | undefined {
-    if (!config) return undefined;
     const v = isLegacyColorConfig(config) ? legacyValue : value;
-    const color = resolveColor(toRules(config, item.color_threshold || 0), item.color_ignore_sign ? Math.abs(v) : v);
-    return color ? computeCssColor(color) : undefined;
+    const color = resolveColor(toRules(config, item.color_threshold || 0), v);
+    return color && computeCssColor(color);
   }
 
   /**

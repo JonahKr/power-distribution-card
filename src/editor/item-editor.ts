@@ -9,7 +9,7 @@ import { localize } from '../localize/localize';
 import { PresetList } from '../presets';
 import { HaFormCondition, HaFormSchema } from './ha-form';
 import { fireCustomEvent, fireEvent, HomeAssistant } from '../utils';
-import { type ColorRule, isLegacyColorConfig, roundForCompare, toRules } from '../utils/color-rules';
+import { type ColorRule, isLegacyColorConfig, normalizeExact, roundForCompare, toRules } from '../utils/color-rules';
 import './color-rules-editor';
 
 type ColorKey = 'icon_color' | 'arrow_color';
@@ -58,7 +58,6 @@ const BASE_SCHEMA: HaFormSchema[] = [
             { name: "decimals", selector: { number: { step: 1} } },
             { name: "invert_value", type: "boolean"},
             { name: "display_abs", type: "boolean"},
-            { name: "color_ignore_sign", type: "boolean"},
             { name: "hide_arrows", type: "boolean"},
             { name: "calc_excluded", type: "boolean"},
             { name: "threshold", selector: { number: { } } },
@@ -73,13 +72,14 @@ const BASE_SCHEMA: HaFormSchema[] = [
     title: localize('editor.settings.secondary_info', true),
     icon: "mdi:attachment-plus",
     schema: [
-      { name: "secondary_info_entity",
-        selector: { entity: { domain: "sensor"} } },
+      // Any domain, e.g. binary_sensor for secondary_info_icon_color
+      { name: "secondary_info_entity", selector: { entity: {} } },
       { name: "secondary_info_attribute", selector: { attribute: {}}, context: { filter_entity: "secondary_info_entity" }, visible: HAS_SECONDARY_ENTITY },
       // Decimals only apply to the entity state, not to an attribute value
       { name: "secondary_info_decimals", selector: { number: { step: 1 } },
         visible: [HAS_SECONDARY_ENTITY, { field: "secondary_info_attribute", operator: "not_exists" }] },
       { name: "secondary_info_replace_name", type: "boolean", visible: HAS_SECONDARY_ENTITY },
+      { name: "secondary_info_icon_color", type: "boolean", visible: HAS_SECONDARY_ENTITY },
     ]
   },
   {
@@ -168,11 +168,27 @@ export class ItemEditor extends LitElement {
     `;
   }
 
+  private _usesSecondaryInfo(config: EntitySettings, key: ColorKey): boolean {
+    return key === 'icon_color' && !!config.secondary_info_icon_color && !!config.secondary_info_entity;
+  }
+
   /**
-   * Unit and values the colors compare against, mirroring the card:
+   * Unit and values the colors compare against, mirroring the card: the raw secondary info or the main value in the
    * base unit (k prefix removed, kW values scaled to W), invert_value, threshold and invert_arrow applied.
    */
-  private _colorValues(config: EntitySettings): { unit: string; compared?: number; shown?: number } {
+  private _colorValues(
+    config: EntitySettings,
+    key: ColorKey,
+  ): { unit: string; compared?: number | string; shown?: number } {
+    if (this._usesSecondaryInfo(config, key)) {
+      const stateObj = this.hass?.states[config.secondary_info_entity || ''];
+      const attribute = config.secondary_info_attribute;
+      return {
+        unit: (!attribute && stateObj?.attributes.unit_of_measurement) || '',
+        compared: normalizeExact(attribute ? stateObj?.attributes[attribute] : stateObj?.state),
+      };
+    }
+
     const stateObj = config.entity ? this.hass?.states[config.entity] : undefined;
     const uom = String(config.unit_of_measurement || stateObj?.attributes.unit_of_measurement || 'W');
     const unit = uom.charAt(0) === 'k' ? uom.substring(1) : uom;
@@ -183,16 +199,15 @@ export class ItemEditor extends LitElement {
     if (config.threshold && Math.abs(num) < config.threshold) num = 0;
     num *= (config.invert_value ? -1 : 1) * (uom.charAt(0) === 'k' ? 1000 : 1);
 
-    const signed = roundForCompare(config.invert_arrow ? -num : num);
-    const compared = config.color_ignore_sign ? Math.abs(signed) : signed;
+    const compared = roundForCompare(config.invert_arrow ? -num : num);
     // The card shows absolute values by default for items with a preset
     const shown = roundForCompare((config.display_abs ?? !!config.preset) ? Math.abs(num) : num);
     return { unit, compared, shown };
   }
 
-  /** Rules for the editor; legacy configs are converted (their threshold is in the unit of display). */
+  /** Rules for the editor; legacy configs are converted (for the main value, their threshold is in the unit of display). */
   private _rulesFor(config: EntitySettings, key: ColorKey): ColorRule[] {
-    const kilo = config.unit_of_display?.charAt(0) === 'k';
+    const kilo = config.unit_of_display?.charAt(0) === 'k' && !this._usesSecondaryInfo(config, key);
     return toRules(config[key], roundForCompare((config.color_threshold || 0) * (kilo ? 1000 : 1)));
   }
 
@@ -203,26 +218,33 @@ export class ItemEditor extends LitElement {
   private _renderColorSettings() {
     const config = this.config;
     if (!config) return nothing;
-    const { unit, compared, shown } = this._colorValues(config);
 
-    const colorEditor = (key: ColorKey, iconPath: string, copyRules?: ColorRule[]) => staticHtml`
-      <${unsafeStatic(COLOR_RULES_EDITOR_TAG)}
-        class="color-rules"
-        .hass=${this.hass}
-        .header=${localize(`editor.settings.${key}`)}
-        .iconPath=${iconPath}
-        .rules=${this._rulesFor(config, key)}
-        .unit=${unit}
-        .currentValue=${compared}
-        .shownValue=${shown}
-        .legacy=${isLegacyColorConfig(config[key])}
-        .copyRules=${copyRules}
-        @rules-changed=${(ev: CustomEvent<ColorRule[] | undefined>) => this._colorChanged(key, ev.detail)}
-      ></${unsafeStatic(COLOR_RULES_EDITOR_TAG)}>`;
+    const colorEditor = (key: ColorKey, iconPath: string, copyRules?: ColorRule[]) => {
+      const { unit, compared, shown } = this._colorValues(config, key);
+      return staticHtml`
+        <${unsafeStatic(COLOR_RULES_EDITOR_TAG)}
+          class="color-rules"
+          .hass=${this.hass}
+          .header=${localize(`editor.settings.${key}`)}
+          .iconPath=${iconPath}
+          .rules=${this._rulesFor(config, key)}
+          .unit=${unit}
+          .currentValue=${compared}
+          .shownValue=${shown}
+          .legacy=${isLegacyColorConfig(config[key])}
+          .copyRules=${copyRules}
+          @rules-changed=${(ev: CustomEvent<ColorRule[] | undefined>) => this._colorChanged(key, ev.detail)}
+        ></${unsafeStatic(COLOR_RULES_EDITOR_TAG)}>`;
+    };
 
     return html`
       ${colorEditor('icon_color', mdiPaletteOutline)}
-      ${colorEditor('arrow_color', mdiArrowRight, this._rulesFor(config, 'icon_color'))}
+      ${colorEditor(
+        'arrow_color',
+        mdiArrowRight,
+        // The same rules only make sense for the same value
+        this._usesSecondaryInfo(config, 'icon_color') ? undefined : this._rulesFor(config, 'icon_color'),
+      )}
     `;
   }
 
