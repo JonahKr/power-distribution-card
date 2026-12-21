@@ -6,7 +6,7 @@ import { COLOR_RULES_EDITOR_TAG } from '../card-tags';
 import { deepEqual } from '../deep-equal';
 import { localize } from '../localize/localize';
 import { fireCustomEvent, formatNumber, type HomeAssistant } from '../utils';
-import { type ColorRule, cleanColor, findRule, isExactRule, rangeStart } from '../utils/color-rules';
+import { type ColorRule, cleanColor, findRule, isExactRule, normalizeExact, rangeStart } from '../utils/color-rules';
 import { computeCssColor } from '../utils/compute-color';
 import type { HaFormSchema } from './ha-form';
 
@@ -20,25 +20,22 @@ interface Row {
   color?: string;
 }
 
-/** Compares exact values like the card does: numeric strings equal numbers */
-function valueKey(value: number | string | undefined): string {
-  const num = Number(value);
-  return typeof value === 'string' && (value.trim() === '' || Number.isNaN(num)) ? `s:${value}` : `n:${num}`;
-}
-
 /** Position on the value scale; text values (e.g. "on") go to the top */
-function sortValue(row: Row): number {
+function position(row: Row): number {
   if (row.kind === 'base') return -Infinity;
-  const num = Number(row.value);
-  return typeof row.value === 'string' && (row.value.trim() === '' || Number.isNaN(num)) ? Infinity : num;
+  return typeof row.value === 'number' ? row.value : Infinity;
 }
 
-/** Display order: high values on top. At the same value the range is shown above the exact value. */
-function compareRows(a: Row, b: Row): number {
-  const diff = sortValue(b) - sortValue(a);
-  if (diff !== 0 && !Number.isNaN(diff)) return diff;
-  if (a.kind !== b.kind) return a.kind === 'exact' ? 1 : -1;
-  return a.id - b.id;
+function toRule({ kind, value, color }: Row): ColorRule {
+  const rule = color ? { color } : {};
+  if (kind === 'base') return rule;
+  return kind === 'range' ? { from: value as number, ...rule } : { equals: value as number | string, ...rule };
+}
+
+/** The row the card would use for a value */
+function findRow(rows: Row[], value: unknown): Row | undefined {
+  const rules = rows.map(toRule);
+  return rows[rules.indexOf(findRule(rules, value) as ColorRule)];
 }
 
 /** localize() with `{name}` placeholders */
@@ -54,7 +51,8 @@ function t(key: string, vars: Record<string, string | number> = {}): string {
  * Edits one value dependent color config (a list of color rules, like Home Assistant's gauge segments).
  *
  * Shown as a compact legend: one line per range with a color stripe (together they form a vertical scale,
- * high values on top) and exact values as a stripe with a dot between them. Clicking a line opens its fields in place.
+ * high values on top). Exact values are exceptions inside a range: a dot on its stripe, listed right below it.
+ * Clicking a line opens its fields in place.
  *
  * Fires `rules-changed` with the new rule list (or undefined when nothing is configured).
  */
@@ -113,73 +111,62 @@ export class ColorRulesEditor extends LitElement {
   }
 
   private _buildRows(rules: ColorRule[]): Row[] {
-    let base: Row | undefined;
     const rows: Row[] = [];
     for (const rule of rules) {
-      const color = cleanColor(rule.color);
-      if (isExactRule(rule)) {
-        const value = typeof rule.equals === 'boolean' ? (rule.equals ? 'on' : 'off') : rule.equals;
-        rows.push({ id: this._nextId++, kind: 'exact', value, color });
-        continue;
-      }
-      const start = rangeStart(rule);
-      if (start === undefined) continue; // invalid `from`, ignored by the card as well
-      if (start === -Infinity) base = { id: this._nextId++, kind: 'base', color };
-      else rows.push({ id: this._nextId++, kind: 'range', value: start, color });
+      const exact = isExactRule(rule);
+      const value = exact ? normalizeExact(rule.equals) : rangeStart(rule);
+      if (value === undefined) continue; // invalid, ignored by the card as well
+      const kind = exact ? 'exact' : value === -Infinity ? 'base' : 'range';
+      rows.push({ id: this._nextId++, kind, value, color: cleanColor(rule.color) });
     }
-    if (rows.some((r) => r.kind === 'range') && !base) base = { id: this._nextId++, kind: 'base' };
-    return base ? [...rows, base] : rows;
+    return this._withBase(rows);
   }
 
-  private _rowsToRules(rows: Row[], keepEmptyBase = false): ColorRule[] {
-    const rules: ColorRule[] = [];
-    // Saved like the gauge editor does: lowest first
-    for (const row of [...rows].sort((a, b) => compareRows(b, a))) {
-      const color = row.color ? { color: row.color } : {};
-      if (row.kind === 'base') {
-        if (row.color || keepEmptyBase) rules.push(color);
-      } else if (row.kind === 'range') {
-        rules.push({ from: row.value as number, ...color });
-      } else {
-        rules.push({ equals: row.value as number | string, ...color });
-      }
-    }
-    return rules;
+  /** The base line (below the lowest range) always exists next to ranges, otherwise only with a color */
+  private _withBase(rows: Row[]): Row[] {
+    const base = rows.filter((r) => r.kind === 'base').pop();
+    const others = rows.filter((r) => r.kind !== 'base');
+    if (others.some((r) => r.kind === 'range')) return [...others, base ?? { id: this._nextId++, kind: 'base' }];
+    return base?.color ? [...others, base] : others;
   }
 
   private _setRows(rows: Row[]): void {
-    // Without ranges an uncolored base line has no purpose
-    const hasRanges = rows.some((r) => r.kind === 'range');
-    this._rows = rows.filter((r) => r.kind !== 'base' || hasRanges || r.color || r.id === this._openId);
-    const rules = this._rowsToRules(this._rows);
+    this._rows = this._withBase(rows);
+    // Saved like the gauge editor does: lowest first
+    const rules = this._rows
+      .filter((r) => r.kind !== 'base' || r.color)
+      .sort((a, b) => position(a) - position(b))
+      .map(toRule);
     this._lastEmitted = rules;
     fireCustomEvent<ColorRule[] | undefined>(this, 'rules-changed', rules.length ? rules : undefined);
   }
 
-  private _updateRow(id: number, changes: Partial<Row>): void {
-    this._setRows(this._rows.map((row) => (row.id === id ? { ...row, ...changes } : row)));
+  private _ranges(): Row[] {
+    return this._rows.filter((r) => r.kind !== 'exact');
   }
 
-  /** Rows in display order; the open line stays where it was when it was opened. */
+  /** High values on top, exact values below their range. The open line stays where it was when it was opened. */
   private _displayRows(): Row[] {
-    const open = this._rows.find((r) => r.id === this._openId);
-    const others = this._rows.filter((r) => r !== open).sort(compareRows);
-    if (open) others.splice(Math.min(this._openIndex, others.length), 0, open);
-    return others;
+    const byValue = (a: Row, b: Row) => position(b) - position(a);
+    const ranges = this._ranges();
+    const exacts = this._rows.filter((r) => r.kind === 'exact').sort(byValue);
+    const inside = (range?: Row) => exacts.filter((r) => findRow(ranges, r.value) === range);
+    const rows = [...inside(), ...[...ranges].sort(byValue).flatMap((range) => [range, ...inside(range)])];
+
+    const open = rows.findIndex((r) => r.id === this._openId);
+    if (open >= 0) rows.splice(this._openIndex, 0, ...rows.splice(open, 1));
+    return rows;
   }
 
   private _open(row: Row): void {
-    if (row.id === this._openId) {
-      this._openId = undefined;
-    } else {
-      // Index in the sorted list without the previously open line
-      this._openId = undefined;
-      this._openIndex = this._displayRows().indexOf(row);
-      this._openId = row.id;
-    }
-    // Drop an uncolored base line that only existed while it was open (it's not part of the rules anyway)
-    const hasRanges = this._rows.some((r) => r.kind === 'range');
-    this._rows = this._rows.filter((r) => r.kind !== 'base' || hasRanges || r.color || r.id === this._openId);
+    this._openId = undefined;
+    this._openIndex = this._displayRows().indexOf(row);
+    this._openId = row.id;
+  }
+
+  private _toggle(row: Row): void {
+    if (row.id === this._openId) this._openId = undefined;
+    else this._open(row);
   }
 
   private _fmt(value: number | string | undefined): string {
@@ -191,33 +178,15 @@ export class ColorRulesEditor extends LitElement {
     return this.unit && typeof value === 'number' ? `${this._fmt(value)} ${this.unit}` : this._fmt(value);
   }
 
-  /** The row whose color currently applies */
-  private _activeRow(): Row | undefined {
-    if (this.currentValue === undefined || Number.isNaN(this.currentValue)) return undefined;
-    const rules = this._rowsToRules(this._rows, true);
-    const rule = findRule(rules, this.currentValue);
-    if (!rule) return undefined;
-    // _rowsToRules sorts; map back by kind and value
-    return this._rows.find((row) =>
-      isExactRule(rule)
-        ? row.kind === 'exact' && valueKey(row.value) === valueKey(rule.equals as number | string)
-        : rangeStart(rule) === -Infinity
-          ? row.kind === 'base'
-          : row.kind === 'range' && row.value === rangeStart(rule),
-    );
-  }
-
   private _rangeText(row: Row): string {
-    const starts = this._rows.filter((r) => r.kind === 'range').map((r) => r.value as number);
-    if (row.kind === 'base') {
-      if (!starts.length) return t('all_values');
-      return t('below', { value: this._withUnit(Math.min(...starts)) });
-    }
-    if (row.kind === 'exact') return t('exactly', { value: this._withUnit(row.value) });
-    const from = row.value as number;
-    const higher = starts.filter((s) => s > from);
-    if (!higher.length) return t('above', { from: this._withUnit(from) });
-    return t('between', { from: this._fmt(from), to: this._withUnit(Math.min(...higher)) });
+    const value = this._withUnit(row.value);
+    if (row.kind === 'exact') return t('exactly', { value });
+    const higher = this._ranges()
+      .map(position)
+      .filter((start) => start > position(row));
+    const next = this._withUnit(Math.min(...higher));
+    if (row.kind === 'base') return higher.length ? t('below', { value: next }) : t('all_values');
+    return higher.length ? t('between', { from: this._fmt(row.value), to: next }) : t('above', { from: value });
   }
 
   private _colorName(color: string | undefined): string {
@@ -229,19 +198,16 @@ export class ColorRulesEditor extends LitElement {
   }
 
   private _summary(): string {
-    const ranges = this._rows.filter((r) => r.kind !== 'exact').length;
-    const exacts = this._rows.filter((r) => r.kind === 'exact').length;
-    if (!ranges && !exacts) return t('summary_default');
-    const parts: string[] = [];
-    if (ranges) parts.push(t(ranges === 1 ? 'summary_range' : 'summary_ranges', { count: ranges }));
-    if (exacts) parts.push(t(exacts === 1 ? 'summary_exact' : 'summary_exacts', { count: exacts }));
-    return parts.join(' · ');
+    const ranges = this._ranges().length;
+    const exacts = this._rows.length - ranges;
+    const count = (key: string, n: number) => (n ? [t(n === 1 ? key : `${key}s`, { count: n })] : []);
+    return [...count('summary_range', ranges), ...count('summary_exact', exacts)].join(' · ') || t('summary_default');
   }
 
   protected render() {
     if (!this.hass) return nothing;
 
-    const active = this._activeRow();
+    const active = findRow(this._rows, this.currentValue);
     const rows = this._displayRows();
     const empty = rows.length === 0;
 
@@ -264,10 +230,10 @@ export class ColorRulesEditor extends LitElement {
               </div>`
           }
           <div class="actions">
-            <ha-button appearance="plain" @click=${this._addRange}>
+            <ha-button appearance="plain" @click=${() => this._add('range', 100)}>
               <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>${t('add_range')}
             </ha-button>
-            <ha-button appearance="plain" @click=${this._addExact}>
+            <ha-button appearance="plain" @click=${() => this._add('exact', 1)}>
               <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>${t('add_exact')}
             </ha-button>
             ${
@@ -296,15 +262,15 @@ export class ColorRulesEditor extends LitElement {
 
   private _renderItem(row: Row, active: boolean): TemplateResult {
     const open = row.id === this._openId;
-    const color = row.color ? computeCssColor(row.color) : undefined;
-    const fill = color ? `background:${color}` : '';
-    const none = color ? '' : 'none';
+    const exact = row.kind === 'exact';
+    const stripe = exact ? findRow(this._ranges(), row.value) : row;
+    const fill = (color?: string) => (color ? `background:${computeCssColor(color)}` : nothing);
     // The lowest range always exists while there are others
-    const canDelete = row.kind !== 'base' || !this._rows.some((r) => r.kind === 'range');
+    const canDelete = row.kind !== 'base' || this._ranges().length === 1;
     return html`
-      <div class="item ${row.kind} ${open ? 'open' : ''}" @click=${() => this._open(row)}>
-        <span class="stripe ${none}" style=${fill}>
-          ${row.kind === 'exact' ? html`<span class="dot ${none}" style=${fill}></span>` : nothing}
+      <div class="item ${row.kind} ${open ? 'open' : ''}" @click=${() => this._toggle(row)}>
+        <span class="stripe" style=${fill(stripe?.color)}>
+          ${exact ? html`<span class="dot" style=${fill(row.color)}></span>` : nothing}
         </span>
         <div
           class="text"
@@ -315,7 +281,7 @@ export class ColorRulesEditor extends LitElement {
           @keydown=${(ev: KeyboardEvent) => {
             if (ev.key !== 'Enter' && ev.key !== ' ') return;
             ev.preventDefault();
-            this._open(row);
+            this._toggle(row);
           }}
         >
           <div class="primary">${this._rangeText(row)}</div>
@@ -326,7 +292,7 @@ export class ColorRulesEditor extends LitElement {
           open && canDelete
             ? html`<ha-icon-button
               class="remove-icon"
-              .label=${t(row.kind === 'exact' ? 'delete_exact' : 'delete_range')}
+              .label=${t(exact ? 'delete_exact' : 'delete_range')}
               .path=${mdiClose}
               @click=${(ev: Event) => {
                 ev.stopPropagation();
@@ -356,7 +322,7 @@ export class ColorRulesEditor extends LitElement {
       schema = [{ type: 'grid', name: '', schema: [valueField, colorField] }];
     }
     const data = { color: row.color ?? '', [row.kind === 'exact' ? 'equals' : 'from']: row.value };
-    const duplicate = row.kind !== 'base' && this._isDuplicate(row);
+    const duplicate = this._rows.some((r) => r !== row && r.kind === row.kind && r.value === row.value);
 
     return html`
       <div class="edit">
@@ -384,11 +350,6 @@ export class ColorRulesEditor extends LitElement {
     return this.unit ? `${label} (${this.unit})` : label;
   };
 
-  private _isDuplicate(row: Row): boolean {
-    const key = valueKey(row.value);
-    return this._rows.some((other) => other !== row && other.kind === row.kind && valueKey(other.value) === key);
-  }
-
   private _formChanged(ev: CustomEvent, row: Row): void {
     ev.stopPropagation();
     const data = ev.detail.value as { color?: string; from?: unknown; equals?: unknown };
@@ -405,33 +366,16 @@ export class ColorRulesEditor extends LitElement {
         }
       }
     }
-    this._updateRow(row.id, changes);
+    this._setRows(this._rows.map((r) => (r.id === row.id ? { ...r, ...changes } : r)));
   }
 
-  private _addRange(): void {
-    const starts = this._rows.filter((r) => r.kind === 'range').map((r) => r.value as number);
-    const value = starts.length ? Math.max(...starts) + 100 : 0;
-    const row: Row = { id: this._nextId++, kind: 'range', value };
-    const rows = [...this._rows, row];
-    if (!rows.some((r) => r.kind === 'base')) rows.push({ id: this._nextId++, kind: 'base' });
+  /** Adds a line above the highest one of its kind and opens it */
+  private _add(kind: 'range' | 'exact', step: number): void {
+    const used = this._rows.filter((r) => r.kind === kind && typeof r.value === 'number').map(position);
+    const row: Row = { id: this._nextId++, kind, value: used.length ? Math.max(...used) + step : 0 };
+    this._setRows([...this._rows, row]);
+    this._open(row);
     this._expanded = true;
-    this._openId = undefined;
-    this._rows = rows;
-    this._openIndex = this._displayRows().indexOf(row);
-    this._openId = row.id;
-    this._setRows(rows);
-  }
-
-  private _addExact(): void {
-    const used = this._rows.filter((r) => r.kind === 'exact').map((r) => Number(r.value));
-    const value = used.includes(0) ? Math.max(...used.filter((v) => !Number.isNaN(v))) + 1 : 0;
-    const row: Row = { id: this._nextId++, kind: 'exact', value };
-    this._expanded = true;
-    this._openId = undefined;
-    this._rows = [...this._rows, row];
-    this._openIndex = this._displayRows().indexOf(row);
-    this._openId = row.id;
-    this._setRows(this._rows);
   }
 
   private _delete(row: Row): void {
@@ -511,6 +455,8 @@ export class ColorRulesEditor extends LitElement {
       width: 6px;
       flex: none;
       position: relative;
+      /* without a color */
+      background: repeating-linear-gradient(135deg, transparent 0 3px, var(--secondary-text-color) 3px 4px);
     }
     .dot {
       position: absolute;
@@ -522,12 +468,6 @@ export class ColorRulesEditor extends LitElement {
       transform: translate(-50%, -50%);
       border-radius: 50%;
       border: 2px solid var(--card-background-color, var(--primary-background-color));
-    }
-    .stripe.none {
-      background: repeating-linear-gradient(135deg, transparent 0 3px, var(--secondary-text-color) 3px 4px);
-      opacity: 0.6;
-    }
-    .dot.none {
       background: var(--secondary-text-color);
     }
     .text {
@@ -535,6 +475,9 @@ export class ColorRulesEditor extends LitElement {
       min-width: 0;
       outline: none;
       padding: var(--ha-space-2, 8px) 0;
+    }
+    .exact .text {
+      padding-inline-start: var(--ha-space-3, 12px);
     }
     .primary {
       font-size: var(--ha-font-size-m, 14px);

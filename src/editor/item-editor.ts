@@ -9,7 +9,7 @@ import { localize } from '../localize/localize';
 import { PresetList } from '../presets';
 import { HaFormCondition, HaFormSchema } from './ha-form';
 import { fireCustomEvent, fireEvent, HomeAssistant } from '../utils';
-import { type ColorRule, isLegacyColorConfig, legacyToRules, roundForCompare, toRules } from '../utils/color-rules';
+import { type ColorRule, isLegacyColorConfig, roundForCompare, toRules } from '../utils/color-rules';
 import './color-rules-editor';
 
 type ColorKey = 'icon_color' | 'arrow_color';
@@ -191,10 +191,8 @@ export class ItemEditor extends LitElement {
 
   /** Rules for the editor; legacy configs are converted (their threshold is in the unit of display). */
   private _rulesFor(config: EntitySettings, key: ColorKey): ColorRule[] {
-    const value = config[key];
-    if (!isLegacyColorConfig(value)) return toRules(value);
-    const kilo = (config.unit_of_display || 'W').charAt(0) === 'k';
-    return legacyToRules(value, (config.color_threshold || 0) * (kilo ? 1000 : 1));
+    const kilo = config.unit_of_display?.charAt(0) === 'k';
+    return toRules(config[key], (config.color_threshold || 0) * (kilo ? 1000 : 1));
   }
 
   /**

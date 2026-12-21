@@ -73,7 +73,7 @@ export function rangeStart(rule: ColorRange): number | undefined {
 }
 
 /** YAML 1.1 turns on/off into booleans; compare them like Home Assistant states. */
-function normalizeExact(value: unknown): string | number | undefined {
+export function normalizeExact(value: unknown): string | number | undefined {
   if (value === undefined || value === null || value === '') return undefined;
   if (typeof value === 'boolean') return value ? 'on' : 'off';
   if (typeof value === 'number') return Number.isNaN(value) ? undefined : value;
@@ -86,7 +86,7 @@ function normalizeExact(value: unknown): string | number | undefined {
  * Converts the legacy `{ bigger, equal, smaller }` object into rules.
  * The result colors values exactly like the legacy logic did (> / == / < threshold).
  */
-export function legacyToRules(legacy: LegacyColorConfig, threshold = 0): ColorRule[] {
+function legacyToRules(legacy: LegacyColorConfig, threshold = 0): ColorRule[] {
   const smaller = cleanColor(legacy.smaller);
   const equal = cleanColor(legacy.equal);
   const bigger = cleanColor(legacy.bigger);

@@ -17,7 +17,7 @@ import './editor/editor';
 import { ActionHandlerEvent, handleAction, hasAction, HomeAssistant, LovelaceCard, LovelaceCardConfig, LovelaceGridOptions, registerCustomCard, formatNumber } from './utils';
 import { CARD_TAG, EDITOR_TAG } from './card-tags';
 import { computeCssColor } from './utils/compute-color';
-import { ColorConfig, isLegacyColorConfig, legacyToRules, resolveColor, roundForCompare, toRules } from './utils/color-rules';
+import { ColorConfig, isLegacyColorConfig, resolveColor, roundForCompare, toRules } from './utils/color-rules';
 import { debounce } from './utils/debounce';
 import { deepEqual } from './deep-equal';
 
@@ -505,11 +505,8 @@ export class PowerDistributionCard extends LitElement {
     legacyValue: number,
   ): string | undefined {
     if (!config) return undefined;
-    const legacy = isLegacyColorConfig(config);
-    let v = legacy ? legacyValue : value;
-    if (item.color_ignore_sign) v = Math.abs(v);
-    const rules = legacy ? legacyToRules(config, item.color_threshold || 0) : toRules(config);
-    const color = resolveColor(rules, v);
+    const v = isLegacyColorConfig(config) ? legacyValue : value;
+    const color = resolveColor(toRules(config, item.color_threshold), item.color_ignore_sign ? Math.abs(v) : v);
     return color ? computeCssColor(color) : undefined;
   }
 
