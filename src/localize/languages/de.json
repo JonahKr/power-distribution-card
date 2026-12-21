@@ -20,7 +20,6 @@
       "default_color": "Standardfarbe",
       "delete_exact": "Exakten Wert löschen",
       "delete_range": "Bereich löschen",
-      "done": "Fertig",
       "duplicate_exact": "{value} wird bereits verwendet",
       "duplicate_range": "Ein anderer Bereich beginnt bereits bei {value}",
       "empty": "Verwendet die Standardfarbe. Füge Bereiche hinzu, um nach Wert einzufärben, z. B. rot unter 0 und grün ab 0.",

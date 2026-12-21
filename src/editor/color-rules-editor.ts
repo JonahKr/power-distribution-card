@@ -1,4 +1,4 @@
-import { mdiChevronDown, mdiChevronUp, mdiContentCopy, mdiDelete, mdiPlus } from '@mdi/js';
+import { mdiChevronDown, mdiChevronUp, mdiClose, mdiContentCopy, mdiPlus } from '@mdi/js';
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -168,8 +168,8 @@ export class ColorRulesEditor extends LitElement {
     return others;
   }
 
-  private _open(row: Row | undefined): void {
-    if (!row || row.id === this._openId) {
+  private _open(row: Row): void {
+    if (row.id === this._openId) {
       this._openId = undefined;
     } else {
       // Index in the sorted list without the previously open line
@@ -301,26 +301,40 @@ export class ColorRulesEditor extends LitElement {
       row.kind === 'exact'
         ? html`<span class="marker"><span class="dot ${color ? '' : 'none'}" style=${color ? `background:${color}` : ''}></span></span>`
         : html`<span class="stripe ${color ? '' : 'none'}" style=${color ? `background:${color}` : ''}></span>`;
+    // The lowest range always exists while there are others
+    const canDelete = row.kind !== 'base' || !this._rows.some((r) => r.kind === 'range');
     return html`
-      <div
-        class="item ${row.kind} ${open ? 'open' : ''}"
-        role="button"
-        tabindex="0"
-        aria-expanded=${open ? 'true' : 'false'}
-        aria-current=${active ? 'true' : 'false'}
-        @click=${() => this._open(row)}
-        @keydown=${(ev: KeyboardEvent) => {
-          if (ev.target !== ev.currentTarget || (ev.key !== 'Enter' && ev.key !== ' ')) return;
-          ev.preventDefault();
-          this._open(row);
-        }}
-      >
+      <div class="item ${row.kind} ${open ? 'open' : ''}" @click=${() => this._open(row)}>
         ${marker}
-        <div class="text">
+        <div
+          class="text"
+          role="button"
+          tabindex="0"
+          aria-expanded=${open ? 'true' : 'false'}
+          aria-current=${active ? 'true' : 'false'}
+          @keydown=${(ev: KeyboardEvent) => {
+            if (ev.key !== 'Enter' && ev.key !== ' ') return;
+            ev.preventDefault();
+            this._open(row);
+          }}
+        >
           <div class="primary">${this._rangeText(row)}</div>
           <div class="secondary">${this._colorName(row.color)}</div>
         </div>
         ${active ? html`<span class="now">${t('now')}</span>` : nothing}
+        ${
+          open && canDelete
+            ? html`<ha-icon-button
+              class="remove-icon"
+              .label=${t(row.kind === 'exact' ? 'delete_exact' : 'delete_range')}
+              .path=${mdiClose}
+              @click=${(ev: Event) => {
+                ev.stopPropagation();
+                this._delete(row);
+              }}
+            ></ha-icon-button>`
+            : nothing
+        }
         <ha-svg-icon class="chevron" .path=${open ? mdiChevronUp : mdiChevronDown}></ha-svg-icon>
       </div>
       ${open ? this._renderEdit(row) : nothing}
@@ -342,7 +356,6 @@ export class ColorRulesEditor extends LitElement {
       schema = [{ type: 'grid', name: '', schema: [valueField, colorField] }];
     }
     const data = { color: row.color ?? '', [row.kind === 'exact' ? 'equals' : 'from']: row.value };
-    const canDelete = row.kind !== 'base' || !this._rows.some((r) => r.kind === 'range');
     const duplicate = row.kind !== 'base' && this._isDuplicate(row);
 
     return html`
@@ -361,17 +374,6 @@ export class ColorRulesEditor extends LitElement {
             </div>`
             : nothing
         }
-        <div class="edit-actions">
-          ${
-            canDelete
-              ? html`<ha-button appearance="plain" variant="danger" @click=${() => this._delete(row)}>
-                <ha-svg-icon slot="start" .path=${mdiDelete}></ha-svg-icon>
-                ${t(row.kind === 'exact' ? 'delete_exact' : 'delete_range')}
-              </ha-button>`
-              : html`<span></span>`
-          }
-          <ha-button appearance="plain" @click=${() => this._open(undefined)}>${t('done')}</ha-button>
-        </div>
       </div>
     `;
   }
@@ -490,8 +492,6 @@ export class ColorRulesEditor extends LitElement {
       min-height: 52px;
       padding-inline: 10px var(--ha-space-2, 8px);
       cursor: pointer;
-      outline: none;
-      position: relative;
     }
     .item.exact {
       min-height: 44px;
@@ -502,7 +502,7 @@ export class ColorRulesEditor extends LitElement {
     .item:hover {
       background: rgba(var(--rgb-primary-text-color, 0, 0, 0), 0.04);
     }
-    .item:focus-visible {
+    .item:has(.text:focus-visible) {
       box-shadow: inset 0 0 0 2px var(--primary-color);
     }
     .item.open,
@@ -539,6 +539,7 @@ export class ColorRulesEditor extends LitElement {
     .text {
       flex: 1;
       min-width: 0;
+      outline: none;
       padding: var(--ha-space-2, 8px) 0;
     }
     .primary {
@@ -563,6 +564,14 @@ export class ColorRulesEditor extends LitElement {
       background: rgba(var(--rgb-primary-color), 0.14);
       white-space: nowrap;
     }
+    .remove-icon {
+      flex: none;
+      --mdc-icon-button-size: 36px;
+      --ha-icon-button-size: 36px;
+      /* the button has its own padding around the icon */
+      margin-inline: -6px;
+      color: var(--secondary-text-color);
+    }
     .chevron {
       flex: none;
       color: var(--secondary-text-color);
@@ -571,13 +580,7 @@ export class ColorRulesEditor extends LitElement {
     /* Inline editor of the open line */
     .edit {
       /* fields line up with the text of the lines */
-      padding: var(--ha-space-3, 12px) var(--ha-space-3, 12px) var(--ha-space-1, 4px) 28px;
-    }
-    .edit-actions {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: var(--ha-space-2, 8px);
+      padding: var(--ha-space-3, 12px) var(--ha-space-3, 12px) var(--ha-space-3, 12px) 28px;
     }
     .error {
       margin-top: var(--ha-space-1, 4px);

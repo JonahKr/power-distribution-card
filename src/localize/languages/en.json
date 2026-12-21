@@ -20,7 +20,6 @@
       "default_color": "Default color",
       "delete_exact": "Delete exact value",
       "delete_range": "Delete range",
-      "done": "Done",
       "duplicate_exact": "{value} is already used",
       "duplicate_range": "Another range already starts at {value}",
       "empty": "Uses the default color. Add ranges to color it by value, e.g. red below 0 and green from 0.",

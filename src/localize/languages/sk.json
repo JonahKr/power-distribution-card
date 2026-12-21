@@ -20,7 +20,6 @@
       "default_color": "Predvolená farba",
       "delete_exact": "Odstrániť presnú hodnotu",
       "delete_range": "Odstrániť rozsah",
-      "done": "Hotovo",
       "duplicate_exact": "{value} sa už používa",
       "duplicate_range": "Iný rozsah už začína na {value}",
       "empty": "Používa predvolenú farbu. Pridajte rozsahy na farbenie podľa hodnoty, napr. červená pod 0 a zelená od 0.",
