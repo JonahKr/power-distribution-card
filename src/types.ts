@@ -42,6 +42,8 @@ export interface EntitySettings extends presetFeatures {
   name?: string | undefined;
   preset?: PresetType;
   producer?: boolean;
+  /** Compare `arrow_color` with the secondary info instead of the main value */
+  secondary_info_arrow_color?: boolean;
   secondary_info_attribute?: string;
   secondary_info_decimals?: number;
   secondary_info_entity?: string;

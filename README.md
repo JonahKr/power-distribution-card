@@ -349,6 +349,7 @@ There are alot of settings you can customize your sensors with:
 | `invert_value`             | bool          | false                        | This will invert the value received from HASS. This affects calculations as well! |
 | `name`                     | string        | dishwasher                   | Feel free to change the displayed name of the element. |
 | `producer`                 | boolean       | true                         | Marks this entity as a power producer. Positive values contribute to the production total used by autarky/ratio bars. |
+| `secondary_info_arrow_color` | bool        | true                         | Colors the arrows by the value of the secondary info instead of the main value. The direction still follows the main value. See [Value dependent colors](#colors). |
 | `secondary_info_attribute` | string        | min_temp                     | Requires `secondary_info_entity`. Displays the attribute value instead of the sensor state. |
 | `secondary_info_decimals`  | number        | 1                            | Number of decimals for the secondary info value. |
 | `secondary_info_entity`    | string        | sensor.e3dc_grid             | entity_id of the secondary info sensor. |
@@ -413,7 +414,7 @@ icon_color:
 Which value is compared:
 - Values are in the **base unit** of the sensor, e.g. **W**, also for `kW` sensors and regardless of `unit_of_display`. So `from: 1500` means 1.5 kW.
 - The value is **signed**: as for the arrows, consumers usually have negative values even though the card displays `700 W`. `invert_value` and `invert_arrow` are applied.
-- With `secondary_info_icon_color: true`, `icon_color` compares the **secondary info** instead, in its own unit. Text like `on` can be matched with `equals`, ranges only apply to numbers.
+- With `secondary_info_icon_color: true` or `secondary_info_arrow_color: true`, `icon_color` or `arrow_color` compares the **secondary info** instead, in its own unit. Text like `on` can be matched with `equals`, ranges only apply to numbers.
 
 For example, a house consumption:
 

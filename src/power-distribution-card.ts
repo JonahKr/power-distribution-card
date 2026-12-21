@@ -449,11 +449,12 @@ export class PowerDistributionCard extends LitElement {
     // COLOR CHANGE
     // New format: base unit (e.g. W), independent of unit_of_display. Legacy format: unchanged behaviour.
     const color_value = roundForCompare(item.invert_arrow ? value * -1 : value);
-    const icon_color =
-      item.secondary_info_icon_color && item.secondary_info_entity
-        ? this._resolveColor(item, item.icon_color, this._state({ entity: item.secondary_info_entity, attribute: item.secondary_info_attribute }))
-        : this._resolveColor(item, item.icon_color, color_value, state);
-    const arrow_color = this._resolveColor(item, item.arrow_color, color_value, state);
+    const colorFor = (key: 'icon_color' | 'arrow_color') =>
+      item[`secondary_info_${key}`] && item.secondary_info_entity
+        ? this._resolveColor(item, item[key], this._state({ entity: item.secondary_info_entity, attribute: item.secondary_info_attribute }))
+        : this._resolveColor(item, item[key], color_value, state);
+    const icon_color = colorFor('icon_color');
+    const arrow_color = colorFor('arrow_color');
 
     return html`
       <item

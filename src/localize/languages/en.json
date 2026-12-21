@@ -67,6 +67,7 @@
       "secondary_info": "Secondary Info",
       "secondary_info_entity": "Entity",
       "secondary_info_attribute": "Attribute",
+      "secondary_info_arrow_color": "Color Arrows by Secondary Info",
       "secondary_info_icon_color": "Color Icon by Secondary Info",
       "secondary_info_replace_name": "Replace Name",
       "settings": "Settings",

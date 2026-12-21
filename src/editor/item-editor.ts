@@ -72,7 +72,7 @@ const BASE_SCHEMA: HaFormSchema[] = [
     title: localize('editor.settings.secondary_info', true),
     icon: "mdi:attachment-plus",
     schema: [
-      // Any domain, e.g. binary_sensor for secondary_info_icon_color
+      // Any domain, e.g. a binary_sensor to color by
       { name: "secondary_info_entity", selector: { entity: {} } },
       { name: "secondary_info_attribute", selector: { attribute: {}}, context: { filter_entity: "secondary_info_entity" }, visible: HAS_SECONDARY_ENTITY },
       // Decimals only apply to the entity state, not to an attribute value
@@ -105,9 +105,6 @@ const BASE_SCHEMA: HaFormSchema[] = [
     ]
   }
 ];
-
-// Shown in the icon color section, once there is a secondary info
-const SECONDARY_COLOR_SCHEMA: HaFormSchema[] = [{ name: "secondary_info_icon_color", type: "boolean" }];
 
 const PRESET_LABEL_MAP: Record<string, string> = {
   battery_percentage_entity: 'battery_percentage',
@@ -171,7 +168,7 @@ export class ItemEditor extends LitElement {
   }
 
   private _usesSecondaryInfo(config: EntitySettings, key: ColorKey): boolean {
-    return key === 'icon_color' && !!config.secondary_info_icon_color && !!config.secondary_info_entity;
+    return !!config[`secondary_info_${key}`] && !!config.secondary_info_entity;
   }
 
   /**
@@ -237,11 +234,12 @@ export class ItemEditor extends LitElement {
           .copyRules=${copyRules}
           @rules-changed=${(ev: CustomEvent<ColorRule[] | undefined>) => this._colorChanged(key, ev.detail)}
         >${
-          key === 'icon_color' && config.secondary_info_entity
+          // Shown once there is a secondary info
+          config.secondary_info_entity
             ? html`<ha-form
               .hass=${this.hass}
               .data=${config}
-              .schema=${SECONDARY_COLOR_SCHEMA}
+              .schema=${[{ name: `secondary_info_${key}`, type: 'boolean' }]}
               .computeLabel=${({ name }: HaFormSchema) => localize(`editor.settings.${name}`)}
               @value-changed=${this._formValueChanged}
             ></ha-form>`
@@ -255,7 +253,9 @@ export class ItemEditor extends LitElement {
         'arrow_color',
         mdiArrowRight,
         // The same rules only make sense for the same value
-        this._usesSecondaryInfo(config, 'icon_color') ? undefined : this._rulesFor(config, 'icon_color'),
+        this._usesSecondaryInfo(config, 'icon_color') === this._usesSecondaryInfo(config, 'arrow_color')
+          ? this._rulesFor(config, 'icon_color')
+          : undefined,
       )}
     `;
   }
