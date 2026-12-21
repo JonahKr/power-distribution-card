@@ -54,7 +54,7 @@ function t(key: string, vars: Record<string, string | number> = {}): string {
  * Edits one value dependent color config (a list of color rules, like Home Assistant's gauge segments).
  *
  * Shown as a compact legend: one line per range with a color stripe (together they form a vertical scale,
- * high values on top) and exact values as dots between them. Clicking a line opens its fields in place.
+ * high values on top) and exact values as a stripe with a dot between them. Clicking a line opens its fields in place.
  *
  * Fires `rules-changed` with the new rule list (or undefined when nothing is configured).
  */
@@ -297,15 +297,15 @@ export class ColorRulesEditor extends LitElement {
   private _renderItem(row: Row, active: boolean): TemplateResult {
     const open = row.id === this._openId;
     const color = row.color ? computeCssColor(row.color) : undefined;
-    const marker =
-      row.kind === 'exact'
-        ? html`<span class="marker"><span class="dot ${color ? '' : 'none'}" style=${color ? `background:${color}` : ''}></span></span>`
-        : html`<span class="stripe ${color ? '' : 'none'}" style=${color ? `background:${color}` : ''}></span>`;
+    const fill = color ? `background:${color}` : '';
+    const none = color ? '' : 'none';
     // The lowest range always exists while there are others
     const canDelete = row.kind !== 'base' || !this._rows.some((r) => r.kind === 'range');
     return html`
       <div class="item ${row.kind} ${open ? 'open' : ''}" @click=${() => this._open(row)}>
-        ${marker}
+        <span class="stripe ${none}" style=${fill}>
+          ${row.kind === 'exact' ? html`<span class="dot ${none}" style=${fill}></span>` : nothing}
+        </span>
         <div
           class="text"
           role="button"
@@ -493,9 +493,6 @@ export class ColorRulesEditor extends LitElement {
       padding-inline: 10px var(--ha-space-2, 8px);
       cursor: pointer;
     }
-    .item.exact {
-      min-height: 44px;
-    }
     .list > * + * {
       border-top: 1px solid var(--divider-color);
     }
@@ -513,28 +510,25 @@ export class ColorRulesEditor extends LitElement {
       align-self: stretch;
       width: 6px;
       flex: none;
-    }
-    .marker {
-      align-self: stretch;
-      width: 6px;
-      flex: none;
       position: relative;
     }
     .dot {
       position: absolute;
+      box-sizing: border-box;
       left: 50%;
       top: 50%;
-      width: 14px;
-      height: 14px;
-      margin: -7px 0 0 -7px;
+      width: 18px;
+      height: 18px;
+      transform: translate(-50%, -50%);
       border-radius: 50%;
       border: 2px solid var(--card-background-color, var(--primary-background-color));
-      box-shadow: 0 0 0 1px var(--divider-color);
     }
-    .stripe.none,
-    .dot.none {
+    .stripe.none {
       background: repeating-linear-gradient(135deg, transparent 0 3px, var(--secondary-text-color) 3px 4px);
       opacity: 0.6;
+    }
+    .dot.none {
+      background: var(--secondary-text-color);
     }
     .text {
       flex: 1;
