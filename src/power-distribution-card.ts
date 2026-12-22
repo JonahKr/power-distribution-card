@@ -115,7 +115,10 @@ export class PowerDistributionCard extends LitElement {
    * Configuring all the passed Settings and Changing it to a more usefull Internal one.
    * @param config The Config Object configured via YAML
    */
-  public async setConfig(config: PDCConfig): Promise<void> {
+  public setConfig(config: PDCConfig): void {
+    // Home Assistant shows errors thrown here on an error card
+    if (!Array.isArray(config.entities)) throw new Error('You need to define a list of entities');
+
     this._config = {
       ...DefaultConfig,
       ...config,
@@ -135,13 +138,18 @@ export class PowerDistributionCard extends LitElement {
   }
 
   private _formatValue(value: number, entity: string, decimals?: number): string {
-    const precision = decimals ?? this.hass.entities[entity]?.display_precision ?? 2;
+    const configured = Number(decimals ?? this.hass.entities[entity]?.display_precision ?? 2);
+    // Intl.NumberFormat throws outside of this range
+    const precision = Math.min(Math.max(configured || 0, 0), 20);
     const factor = 10 ** precision;
-    return formatNumber(Math.round(value * factor) / factor, this.hass.locale);
+    // + 0 turns -0 into 0
+    const rounded = Math.round(value * factor) / factor + 0;
+    return formatNumber(rounded, this.hass.locale, { maximumFractionDigits: precision });
   }
 
-  /** The state of an entity in its own unit, e.g. "1.5 kWh" */
+  /** The state of an entity in its own unit, e.g. "1.5 kWh", or nothing for offline sensors */
   private _formatState(entity: string, value: number, decimals?: number): string {
+    if (Number.isNaN(value)) return '';
     return `${this._formatValue(value, entity, decimals)}${getUnit(this.hass, { entity }) ?? ''}`;
   }
 
@@ -244,7 +252,7 @@ export class PowerDistributionCard extends LitElement {
           ${
             showBuySell
               ? this._renderBuySell(item)
-              : html`<p class="subtitle">${replaceName ? secondaryInfo : item.name}</p>`
+              : html`<p class="subtitle">${(replaceName && secondaryInfo) || item.name}</p>`
           }
         </badge>
         <value>
@@ -268,8 +276,11 @@ export class PowerDistributionCard extends LitElement {
     const { secondary_info_entity: entity, secondary_info_attribute: attribute } = item;
     if (!entity) return undefined;
 
-    const state = String(getState(this.hass, entity, attribute));
-    const value = parseFloat(state);
+    const state = String(getState(this.hass, entity, attribute) ?? '').trim();
+    if (!state) return undefined;
+
+    // Unlike parseFloat, Number doesn't read times and dates like 12:30 as numbers
+    const value = Number(state);
     return attribute || Number.isNaN(value) ? state : this._formatState(entity, value, item.secondary_info_decimals);
   }
 
@@ -345,7 +356,7 @@ export class PowerDistributionCard extends LitElement {
     `;
   }
 
-  /** The value of a bar: its entity or a percentage calculated from the items */
+  /** The value of a bar in its base unit: its entity or a percentage calculated from the items */
   private _barValue(bar: BarSettings, consumption: number, production: number): number {
     const percentage = (part: number, total: number) =>
       total === 0 ? 0 : Math.min(Math.round((part * 100) / total), 100);
@@ -354,7 +365,7 @@ export class PowerDistributionCard extends LitElement {
       if (bar.preset === 'autarky') return percentage(production, consumption);
       if (bar.preset === 'ratio') return percentage(consumption, production);
     }
-    return Number(getValue(this.hass, bar).toFixed(0));
+    return getValue(this.hass, bar);
   }
 
   /**
@@ -366,7 +377,12 @@ export class PowerDistributionCard extends LitElement {
     const lower = bar.lower_bound ?? 0;
     const upper = bar.upper_bound ?? 100;
     const value = this._barValue(bar, consumption, production);
-    const height = Math.min(Math.max(((value - lower) / (upper - lower)) * 100, 0), 100);
+    // NaN for offline sensors
+    const fill = ((value - lower) / (upper - lower)) * 100 || 0;
+    const height = Math.min(Math.max(fill, 0), 100);
+
+    const unit = getUnit(this.hass, bar) ?? '%';
+    const label = this._formatValue(value / unitFactor(unit), bar.entity ?? '', unit === '%' ? 0 : undefined);
 
     return html`
       <div
@@ -378,7 +394,7 @@ export class PowerDistributionCard extends LitElement {
         .actionHandler=${actionHandler({ hasDoubleClick: hasAction(bar.double_tap_action) })}
         style="${bar.tap_action || bar.double_tap_action ? 'cursor: pointer;' : ''}"
       >
-        <p class="bar-percentage">${Math.round(height)}${getUnit(this.hass, bar) ?? '%'}</p>
+        <p class="bar-percentage">${Number.isNaN(value) ? nothing : `${label}${unit}`}</p>
         <div class="bar-wrapper" style="${bar.bar_bg_color ? `background-color:${computeCssColor(bar.bar_bg_color)};` : ''}">
           <bar style="height:${height}%; background-color:${bar.bar_color ? computeCssColor(bar.bar_color) : ''};"></bar>
         </div>

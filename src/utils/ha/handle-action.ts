@@ -51,9 +51,7 @@ export const handleAction = async (
         await hass.loadBackendTranslation('title');
         const localize = await hass.loadBackendTranslation('services');
         serviceName = `${domainToName(localize, domain)}: ${
-          localize(`component.${domain}.services.${serviceName}.name`) ||
-          serviceDomains[domain][service].name ||
-          service
+          localize(`component.${domain}.services.${service}.name`) || serviceDomains[domain][service].name || service
         }`;
       }
     }
