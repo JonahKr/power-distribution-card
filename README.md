@@ -287,13 +287,13 @@ Bars have the following Settings:
 | `bar_bg_color`        | string        | red, #C1C1C1      | The Background Color of the Bar. You can pass any string that CSS will accept as a color. |
 | `entity`              | string        | sensor.ln_autarky | You can specify the entity_id here as well. Required when `preset` is not `autarky` or `ratio`. |
 | `invert_value`        | bool          | false             | This will invert the value received from HASS. |
-| `lower_bound`         | number        | 0                 | Lower bound for bar fill scaling (default: 0). Values at or below this show an empty bar. |
+| `lower_bound`         | number        | 0                 | Lower bound for bar fill scaling (default: 0), in W for *kW* sensors. Values at or below this show an empty bar. |
 | `name`                | string        | Eigenstrom        | Feel free to change the displayed name of the element. |
 | `preset`              | `'autarky'` \| `'ratio'` \| `''` | `autarky` | `autarky`/`ratio` auto-calculate from entity totals. Use `''` (empty string) with an `entity` for a custom bar. |
 | `tap_action`          | Action Config | [Configuration](https://www.home-assistant.io/lovelace/actions/#configuration-variables) | Single tap action for item. |
 | `double_tap_action`   | Action Config | [Configuration](https://www.home-assistant.io/lovelace/actions/#configuration-variables) | Double tap action for item. |
 | `unit_of_measurement` | string        | *W* , *kW*        | Default: %; The Unit of the sensor value. **Should be detected automatically!** |
-| `upper_bound`         | number        | 100               | Upper bound for bar fill scaling (default: 100). Values at or above this show a full bar. |
+| `upper_bound`         | number        | 100               | Upper bound for bar fill scaling (default: 100), in W for *kW* sensors. Values at or above this show a full bar. |
 
 <br/>
 
