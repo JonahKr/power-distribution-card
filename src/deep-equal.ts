@@ -1,6 +1,5 @@
 // From https://github.com/epoberezkin/fast-deep-equal
 // MIT License - Copyright (c) 2017 Evgeny Poberezkin
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const deepEqual = (a: any, b: any): boolean => {
   if (a === b) {
     return true;
@@ -11,7 +10,6 @@ export const deepEqual = (a: any, b: any): boolean => {
       return false;
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let i: number | [any, any];
     let length: number;
     if (Array.isArray(a)) {
@@ -57,11 +55,9 @@ export const deepEqual = (a: any, b: any): boolean => {
     }
 
     if (ArrayBuffer.isView(a) && ArrayBuffer.isView(b)) {
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore
+      // @ts-expect-error
       length = a.length;
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore
+      // @ts-expect-error
       if (length !== b.length) {
         return false;
       }
@@ -89,6 +85,7 @@ export const deepEqual = (a: any, b: any): boolean => {
       return false;
     }
     for (i = length; i-- !== 0; ) {
+      // biome-ignore lint/suspicious/noPrototypeBuiltins: Object.hasOwn is missing in browsers of the es2021 build target
       if (!Object.prototype.hasOwnProperty.call(b, keys[i])) {
         return false;
       }
@@ -106,6 +103,5 @@ export const deepEqual = (a: any, b: any): boolean => {
   }
 
   // true if both NaN, false otherwise
-  // eslint-disable-next-line no-self-compare
-  return a !== a && b !== b;
+  return Number.isNaN(a) && Number.isNaN(b);
 };

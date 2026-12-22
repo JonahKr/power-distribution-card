@@ -1,18 +1,23 @@
-import { PresetType } from './presets';
-import { ActionConfig, LovelaceCard, LovelaceCardConfig } from './utils';
+import type { PresetType } from './presets';
+import type { ActionConfig, LovelaceCard, LovelaceCardConfig } from './utils';
 import type { ColorConfig } from './utils/color-rules';
-import { NavigateOptions } from './utils/hass-types/navigate';
+import type { NavigateOptions } from './utils/hass-types/navigate';
 
 declare global {
   interface HASSDomEvents {
-    "action": { action: string };
-    "config-changed": { config: any };
-    "hass-more-info": { entityId: string };
-    "ll-custom": ActionConfig;
-    "ll-rebuild": Record<string, unknown>;
-    "ll-upgrade": Record<string, unknown>;
-    "show-dialog": { dialogTag: string; dialogParams: unknown; dialogImport?: () => Promise<void>; addHistory?: boolean };
-    "location-changed": NavigateOptions;
+    action: { action: string };
+    'config-changed': { config: PDCConfig };
+    'hass-more-info': { entityId: string };
+    'll-custom': ActionConfig;
+    'll-rebuild': Record<string, unknown>;
+    'll-upgrade': Record<string, unknown>;
+    'show-dialog': {
+      dialogTag: string;
+      dialogParams: unknown;
+      dialogImport?: () => Promise<void>;
+      addHistory?: boolean;
+    };
+    'location-changed': NavigateOptions;
   }
 }
 
@@ -128,4 +133,3 @@ declare global {
     offsetWidth: number;
   }
 }
-

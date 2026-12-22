@@ -3,7 +3,7 @@
  * https://github.com/home-assistant/frontend/blob/dev/src/data/lovelace/action_handler.ts
  */
 
-import { HASSDomEvent } from "./event";
+import type { HASSDomEvent } from './event';
 
 export interface ActionHandlerOptions {
   hasTap?: boolean;
@@ -13,7 +13,7 @@ export interface ActionHandlerOptions {
 }
 
 export interface ActionHandlerDetail {
-  action: "hold" | "tap" | "double_tap";
+  action: 'hold' | 'tap' | 'double_tap';
 }
 
 export type ActionHandlerEvent = HASSDomEvent<ActionHandlerDetail>;

@@ -1,109 +1,116 @@
-import { LitElement, html, css, CSSResult, nothing } from 'lit';
-import { property } from 'lit/decorators.js';
 import { mdiArrowRight, mdiPaletteOutline } from '@mdi/js';
-import { COLOR_RULES_EDITOR_TAG, ITEM_EDITOR_TAG } from '../card-tags';
+import { type CSSResult, css, html, LitElement, nothing } from 'lit';
+import { property } from 'lit/decorators.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
-
-import { EntitySettings } from '../types';
+import { COLOR_RULES_EDITOR_TAG, ITEM_EDITOR_TAG } from '../card-tags';
 import { localize } from '../localize/localize';
 import { PresetList } from '../presets';
-import { HaFormCondition, HaFormSchema } from './ha-form';
-import { fireCustomEvent, fireEvent, HomeAssistant } from '../utils';
+import type { EntitySettings } from '../types';
+import { fireCustomEvent, type HomeAssistant } from '../utils';
 import { type ColorRule, isLegacyColorConfig, normalizeExact, roundForCompare, toRules } from '../utils/color-rules';
+import type { HaFormCondition, HaFormSchema } from './ha-form';
 import './color-rules-editor';
 
 type ColorKey = 'icon_color' | 'arrow_color';
 
 // Conditional fields (HA 2026.8+). Older versions ignore `visible` and show every field.
-const HAS_ENTITY: HaFormCondition = { field: "entity", operator: "exists" };
-const HAS_SECONDARY_ENTITY: HaFormCondition = { field: "secondary_info_entity", operator: "exists" };
+const HAS_ENTITY: HaFormCondition = { field: 'entity', operator: 'exists' };
+const HAS_SECONDARY_ENTITY: HaFormCondition = { field: 'secondary_info_entity', operator: 'exists' };
 
 const BASE_SCHEMA: HaFormSchema[] = [
   {
-    name: "general",
-    type: "expandable",
+    name: 'general',
+    type: 'expandable',
     flatten: true,
     expanded: true,
     title: localize('editor.settings.general_settings', true),
-    icon: "mdi:text",
+    icon: 'mdi:text',
     schema: [
       {
-        name: "entity",
-        selector: { entity: { domain: "sensor"} }
+        name: 'entity',
+        selector: { entity: { domain: 'sensor' } },
       },
       {
-        type: "grid",
-        name: "",
+        type: 'grid',
+        name: '',
         schema: [
-            { name: "name", selector: { text: {} } },
-            { name: "icon", selector: { icon: {} } },
-            { name: "attribute", selector: { attribute: {}}, context: { filter_entity: "entity" }, visible: HAS_ENTITY },
-            { name: "preset", selector: { select: { options: PresetList as any as string[], mode: 'dropdown' } } },
-        ]
+          { name: 'name', selector: { text: {} } },
+          { name: 'icon', selector: { icon: {} } },
+          { name: 'attribute', selector: { attribute: {} }, context: { filter_entity: 'entity' }, visible: HAS_ENTITY },
+          { name: 'preset', selector: { select: { options: [...PresetList], mode: 'dropdown' } } },
+        ],
       },
-    ]
+    ],
   },
   {
-    name: "Value Settings",
-    type: "expandable",
+    name: 'Value Settings',
+    type: 'expandable',
     flatten: true,
-    title: localize('editor.settings.value', true) + " " +localize('editor.settings.settings', true),
-    icon: "mdi:numeric",
+    title: `${localize('editor.settings.value', true)} ${localize('editor.settings.settings', true)}`,
+    icon: 'mdi:numeric',
     schema: [
       {
-        type: "grid",
-        name: "",
+        type: 'grid',
+        name: '',
         schema: [
-            { name: "unit_of_display", selector: { text: {} } },
-            { name: "decimals", selector: { number: { step: 1} } },
-            { name: "invert_value", type: "boolean"},
-            { name: "display_abs", type: "boolean"},
-            { name: "hide_arrows", type: "boolean"},
-            { name: "calc_excluded", type: "boolean"},
-            { name: "threshold", selector: { number: { } } },
-        ]
-      }
-    ]
+          { name: 'unit_of_display', selector: { text: {} } },
+          { name: 'decimals', selector: { number: { step: 1 } } },
+          { name: 'invert_value', type: 'boolean' },
+          { name: 'display_abs', type: 'boolean' },
+          { name: 'hide_arrows', type: 'boolean' },
+          { name: 'calc_excluded', type: 'boolean' },
+          { name: 'threshold', selector: { number: {} } },
+        ],
+      },
+    ],
   },
   {
-    name: "Secondary Info",
-    type: "expandable",
+    name: 'Secondary Info',
+    type: 'expandable',
     flatten: true,
     title: localize('editor.settings.secondary_info', true),
-    icon: "mdi:attachment-plus",
+    icon: 'mdi:attachment-plus',
     schema: [
       // Any domain, e.g. a binary_sensor to color by
-      { name: "secondary_info_entity", selector: { entity: {} } },
-      { name: "secondary_info_attribute", selector: { attribute: {}}, context: { filter_entity: "secondary_info_entity" }, visible: HAS_SECONDARY_ENTITY },
+      { name: 'secondary_info_entity', selector: { entity: {} } },
+      {
+        name: 'secondary_info_attribute',
+        selector: { attribute: {} },
+        context: { filter_entity: 'secondary_info_entity' },
+        visible: HAS_SECONDARY_ENTITY,
+      },
       // Decimals only apply to the entity state, not to an attribute value
-      { name: "secondary_info_decimals", selector: { number: { step: 1 } },
-        visible: [HAS_SECONDARY_ENTITY, { field: "secondary_info_attribute", operator: "not_exists" }] },
-      { name: "secondary_info_replace_name", type: "boolean", visible: HAS_SECONDARY_ENTITY },
-    ]
+      {
+        name: 'secondary_info_decimals',
+        selector: { number: { step: 1 } },
+        visible: [HAS_SECONDARY_ENTITY, { field: 'secondary_info_attribute', operator: 'not_exists' }],
+      },
+      { name: 'secondary_info_replace_name', type: 'boolean', visible: HAS_SECONDARY_ENTITY },
+    ],
   },
   {
-    name: "Action Settings",
-    type: "expandable",
+    name: 'Action Settings',
+    type: 'expandable',
     flatten: true,
     title: localize('editor.settings.action_settings', true),
-    icon: "mdi:gesture-tap",
+    icon: 'mdi:gesture-tap',
     schema: [
       {
-        type: "grid",
-        name: "",
+        type: 'grid',
+        name: '',
         schema: [
           {
-            name: "tap_action",
+            name: 'tap_action',
             selector: { ui_action: {} },
-        },
-        {
-            name: "double_tap_action",
+          },
+          {
+            name: 'double_tap_action',
             selector: { ui_action: {} },
-        }
-        ]
-      }
-    ]
-  }
+          },
+        ],
+      },
+    ],
+  },
 ];
 
 const PRESET_LABEL_MAP: Record<string, string> = {
@@ -112,7 +119,6 @@ const PRESET_LABEL_MAP: Record<string, string> = {
   grid_sell_entity: 'grid_sell',
   secondary_info_decimals: 'decimals',
 };
-
 
 export class ItemEditor extends LitElement {
   @property({ attribute: false }) config?: EntitySettings;
@@ -125,11 +131,11 @@ export class ItemEditor extends LitElement {
       preset === 'battery'
         ? [{ name: 'battery_percentage_entity', selector: { entity: {} } }]
         : preset === 'grid'
-        ? [
-            { name: 'grid_buy_entity', selector: { entity: {} } },
-            { name: 'grid_sell_entity', selector: { entity: {} } },
-          ]
-        : [];
+          ? [
+              { name: 'grid_buy_entity', selector: { entity: {} } },
+              { name: 'grid_sell_entity', selector: { entity: {} } },
+            ]
+          : [];
 
     if (presetFields.length === 0) return BASE_SCHEMA;
 
@@ -138,7 +144,7 @@ export class ItemEditor extends LitElement {
       type: 'expandable',
       flatten: true,
       title: localize('editor.settings.preset_settings', true),
-      icon: "mdi:shape",
+      icon: 'mdi:shape',
       schema: presetFields,
     };
     return [BASE_SCHEMA[0], presetSection, ...BASE_SCHEMA.slice(1)];
@@ -146,12 +152,12 @@ export class ItemEditor extends LitElement {
 
   private _computeLabel = (schema: HaFormSchema) => {
     const key = PRESET_LABEL_MAP[schema.name] ?? schema.name;
-    return `${localize('editor.settings.' + key)} ${!schema.required ? `(${localize('editor.optional')})` : ''}`;
+    return `${localize(`editor.settings.${key}`)} ${!schema.required ? `(${localize('editor.optional')})` : ''}`;
   };
 
   protected render() {
     // If its a placeholder, don't render anything
-    if (!this.hass || !this.config || this.config.preset == 'placeholder') {
+    if (!this.hass || !this.config || this.config.preset === 'placeholder') {
       return nothing;
     }
 
@@ -264,7 +270,7 @@ export class ItemEditor extends LitElement {
     ev.stopPropagation();
     if (!this.config || !this.hass) return;
 
-    fireEvent<any>(this, 'config-changed', ev.detail.value);
+    fireCustomEvent<EntitySettings>(this, 'config-changed', ev.detail.value);
   }
 
   private _colorChanged(key: ColorKey, rules: ColorRule[] | undefined): void {

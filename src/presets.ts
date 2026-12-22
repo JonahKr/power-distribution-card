@@ -1,4 +1,4 @@
-import { EntitySettings, PDCConfig } from './types';
+import type { EntitySettings, PDCConfig } from './types';
 
 export type PresetType = (typeof PresetList)[number];
 

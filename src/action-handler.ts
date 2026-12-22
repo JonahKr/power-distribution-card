@@ -1,8 +1,7 @@
 import { noChange } from 'lit';
-import { AttributePart, directive, Directive, DirectiveParameters } from 'lit/directive.js';
-
-import { deepEqual } from './deep-equal';
+import { type AttributePart, Directive, type DirectiveParameters, directive } from 'lit/directive.js';
 import { ACTION_HANDLER_TAG } from './card-tags';
+import { deepEqual } from './deep-equal';
 import { fireEvent } from './utils';
 
 export const actions = ['more-info', 'toggle', 'navigate', 'url', 'call-service', 'none'] as const;
@@ -36,9 +35,8 @@ class ActionHandler extends HTMLElement implements ActionHandlerMock {
       return;
     }
 
-    if (element.actionHandler) {
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      element.removeEventListener('click', element.actionHandler.end!);
+    if (element.actionHandler?.end) {
+      element.removeEventListener('click', element.actionHandler.end);
     }
     element.actionHandler = { options };
 
@@ -101,7 +99,6 @@ export const actionHandler = directive(
       actionHandlerBind(part.element as ActionHandlerElement, options);
       return noChange;
     }
-    // eslint-disable-next-line @typescript-eslint/no-empty-function, @typescript-eslint/no-unused-vars
     render(_options?: ActionHandlerOptions) {}
   },
 );
