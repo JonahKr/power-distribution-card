@@ -1,7 +1,5 @@
-import type { BarSettings, PDCConfig } from '../types';
-import type { LovelaceCardConfig } from './hass-types/lovelace';
-
-type Center = PDCConfig['center'];
+import type { BarSettings, Center } from '../types';
+import type { LovelaceCardConfig } from './ha/lovelace';
 
 /**
  * Migrates the old format, where `center.content` held either the bars or the card.

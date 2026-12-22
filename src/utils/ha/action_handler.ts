@@ -3,7 +3,7 @@
  * https://github.com/home-assistant/frontend/blob/dev/src/data/lovelace/action_handler.ts
  */
 
-import type { HASSDomEvent } from './event';
+import type { HASSDomEvent } from './fire_event';
 
 export interface ActionHandlerOptions {
   hasTap?: boolean;

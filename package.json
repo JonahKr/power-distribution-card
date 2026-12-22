@@ -29,7 +29,6 @@
     "format": "biome check --write src"
   },
   "dependencies": {
-    "@formatjs/intl-numberformat": "^11.0.0",
     "@mdi/js": "^7.4.47",
     "lit": "3.3.3"
   },

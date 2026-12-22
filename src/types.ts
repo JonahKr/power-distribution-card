@@ -1,7 +1,7 @@
 import type { PresetType } from './presets';
 import type { ActionConfig, LovelaceCard, LovelaceCardConfig } from './utils';
 import type { ColorConfig } from './utils/color-rules';
-import type { NavigateOptions } from './utils/hass-types/navigate';
+import type { NavigateOptions } from './utils/ha/navigate';
 
 declare global {
   interface HASSDomEvents {
@@ -25,10 +25,10 @@ export interface PDCConfig extends LovelaceCardConfig {
   title?: string;
   animation?: 'none' | 'flash' | 'slide';
   entities: EntitySettings[];
-  center: center;
+  center: Center;
 }
 
-export interface EntitySettings extends presetFeatures {
+export interface EntitySettings extends PresetFeatures {
   attribute?: string;
   arrow_color?: ColorConfig;
   calc_excluded?: boolean;
@@ -61,13 +61,13 @@ export interface EntitySettings extends presetFeatures {
   unit_of_measurement?: string;
 }
 
-export interface center {
+export interface Center {
   type: 'none' | 'card' | 'bars';
   bars?: BarSettings[];
   card?: LovelaceCardConfig;
 }
 
-export interface presetFeatures {
+export interface PresetFeatures {
   battery_percentage_entity?: string;
   grid_sell_entity?: string;
   grid_buy_entity?: string;
@@ -88,48 +88,13 @@ export interface BarSettings {
 
 export type ArrowStates = 'right' | 'left' | 'none';
 
-export interface Target extends EventTarget {
-  checked?: boolean;
-  configValue?: string;
-  i?: number;
-  value?: string | EntitySettings[] | BarSettings[] | { bigger: string; equal: string; smaller: string };
-}
-
-export interface CustomValueEvent<T> extends Event {
-  target: Target;
-  // currentTarget?: {
-  //   i?: number;
-  //   value?: string;
-  // };
-  detail?: {
-    value?: T;
-  };
-}
-
-export interface EditorTarget extends EventTarget {
-  value?: string;
-  index?: number;
-  checked?: boolean;
-  configValue?: string;
-  type?: HTMLInputElement['type'];
-  config?: ActionConfig;
-}
-
-export interface HTMLElementValue extends HTMLElement {
-  value: string;
-}
 export interface CardHelpers {
   createCardElement: (config: LovelaceCardConfig) => LovelaceCard;
 }
 
 declare global {
   interface Window {
-    loadCardHelpers?: () => Promise<CardHelpers>;
+    loadCardHelpers: () => Promise<CardHelpers>;
     customCards: { type?: string; name?: string; description?: string; preview?: boolean }[];
-    ResizeObserver: { new (callback: ResizeObserverCallback): ResizeObserver; prototype: ResizeObserver };
-  }
-
-  interface Element {
-    offsetWidth: number;
   }
 }

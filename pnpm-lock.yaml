@@ -8,9 +8,6 @@ importers:
 
   .:
     dependencies:
-      '@formatjs/intl-numberformat':
-        specifier: ^11.0.0
-        version: 11.0.0
       '@mdi/js':
         specifier: ^7.4.47
         version: 7.4.47
@@ -101,18 +98,6 @@ packages:
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [win32]
-
-  '@formatjs/bigdecimal@0.2.12':
-    resolution: {integrity: sha512-KSFLj/KBZfanDW3BpMytGLrZFB8gGvxbtJkB2NBkw3SW0nR8Yno2Ea2s62vCFaJ4GHfGMWDoXfBxzpfKwOfgAg==}
-
-  '@formatjs/fast-memoize@3.1.8':
-    resolution: {integrity: sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA==}
-
-  '@formatjs/intl-localematcher@0.10.4':
-    resolution: {integrity: sha512-G8uaHxciSKWiKRuBsB/kXd1401ZFXn9OB6N6wXH831b5ffJAnTUOH0dNOvPbMojAntwzvIohGoB8Av+D/yiB+A==}
-
-  '@formatjs/intl-numberformat@11.0.0':
-    resolution: {integrity: sha512-UP6X1Vjfb5XFLxzFr3pFxb6P2X3y2gVM8U0FRuqMZduRQpPKGGFmxPOWJGxH3PChzYbn6wTwkvVKma8KCkNshQ==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -629,19 +614,6 @@ snapshots:
 
   '@biomejs/cli-win32-x64@2.6.11':
     optional: true
-
-  '@formatjs/bigdecimal@0.2.12': {}
-
-  '@formatjs/fast-memoize@3.1.8': {}
-
-  '@formatjs/intl-localematcher@0.10.4':
-    dependencies:
-      '@formatjs/fast-memoize': 3.1.8
-
-  '@formatjs/intl-numberformat@11.0.0':
-    dependencies:
-      '@formatjs/bigdecimal': 0.2.12
-      '@formatjs/intl-localematcher': 0.10.4
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

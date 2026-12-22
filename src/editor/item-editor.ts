@@ -8,6 +8,7 @@ import { PresetList } from '../presets';
 import type { EntitySettings } from '../types';
 import { fireCustomEvent, type HomeAssistant } from '../utils';
 import { type ColorRule, isLegacyColorConfig, normalizeExact, roundForCompare, toRules } from '../utils/color-rules';
+import { baseUnit, getState, getUnit, getValue, unitFactor } from '../utils/entity-value';
 import type { HaFormCondition, HaFormSchema } from './ha-form';
 import './color-rules-editor';
 
@@ -120,6 +121,7 @@ const PRESET_LABEL_MAP: Record<string, string> = {
   secondary_info_decimals: 'decimals',
 };
 
+/** Edits a single item. Fires `item-changed` with the new settings. */
 export class ItemEditor extends LitElement {
   @property({ attribute: false }) config?: EntitySettings;
 
@@ -185,35 +187,30 @@ export class ItemEditor extends LitElement {
     config: EntitySettings,
     key: ColorKey,
   ): { unit: string; compared?: number | string; shown?: number } {
+    const hass = this.hass as HomeAssistant;
+
     if (this._usesSecondaryInfo(config, key)) {
-      const stateObj = this.hass?.states[config.secondary_info_entity || ''];
-      const attribute = config.secondary_info_attribute;
+      const { secondary_info_entity: entity, secondary_info_attribute: attribute } = config;
       return {
-        unit: (!attribute && stateObj?.attributes.unit_of_measurement) || '',
-        compared: normalizeExact(attribute ? stateObj?.attributes[attribute] : stateObj?.state),
+        unit: (!attribute && getUnit(hass, { entity })) || '',
+        compared: normalizeExact(getState(hass, entity, attribute)),
       };
     }
 
-    const stateObj = config.entity ? this.hass?.states[config.entity] : undefined;
-    const uom = String(config.unit_of_measurement || stateObj?.attributes.unit_of_measurement || 'W');
-    const unit = uom.charAt(0) === 'k' ? uom.substring(1) : uom;
-    if (!stateObj) return { unit };
+    const unit = baseUnit(getUnit(hass, config) ?? 'W');
+    const value = getValue(hass, config);
+    if (!hass.states[config.entity || ''] || Number.isNaN(value)) return { unit };
 
-    let num = Number(config.attribute ? stateObj.attributes[config.attribute] : stateObj.state);
-    if (Number.isNaN(num)) return { unit };
-    if (config.threshold && Math.abs(num) < config.threshold) num = 0;
-    num *= (config.invert_value ? -1 : 1) * (uom.charAt(0) === 'k' ? 1000 : 1);
-
-    const compared = roundForCompare(config.invert_arrow ? -num : num);
+    const compared = roundForCompare(config.invert_arrow ? -value : value);
     // The card shows absolute values by default for items with a preset
-    const shown = roundForCompare((config.display_abs ?? !!config.preset) ? Math.abs(num) : num);
+    const shown = roundForCompare((config.display_abs ?? !!config.preset) ? Math.abs(value) : value);
     return { unit, compared, shown };
   }
 
   /** Rules for the editor; legacy configs are converted (for the main value, their threshold is in the unit of display). */
   private _rulesFor(config: EntitySettings, key: ColorKey): ColorRule[] {
-    const kilo = config.unit_of_display?.charAt(0) === 'k' && !this._usesSecondaryInfo(config, key);
-    return toRules(config[key], roundForCompare((config.color_threshold || 0) * (kilo ? 1000 : 1)));
+    const factor = this._usesSecondaryInfo(config, key) ? 1 : unitFactor(config.unit_of_display);
+    return toRules(config[key], roundForCompare((config.color_threshold || 0) * factor));
   }
 
   /**
@@ -270,7 +267,7 @@ export class ItemEditor extends LitElement {
     ev.stopPropagation();
     if (!this.config || !this.hass) return;
 
-    fireCustomEvent<EntitySettings>(this, 'config-changed', ev.detail.value);
+    fireCustomEvent<EntitySettings>(this, 'item-changed', ev.detail.value);
   }
 
   private _colorChanged(key: ColorKey, rules: ColorRule[] | undefined): void {
@@ -282,39 +279,13 @@ export class ItemEditor extends LitElement {
     if (!isLegacyColorConfig(config.icon_color) && !isLegacyColorConfig(config.arrow_color)) {
       delete config.color_threshold;
     }
-    fireCustomEvent<EntitySettings>(this, 'config-changed', config);
+    fireCustomEvent<EntitySettings>(this, 'item-changed', config);
   }
 
   static get styles(): CSSResult {
     return css`
       .color-rules {
         margin-top: 24px;
-      }
-      .checkbox {
-        display: flex;
-        align-items: center;
-        padding: 8px 0;
-      }
-      .checkbox input {
-        height: 20px;
-        width: 20px;
-        margin-left: 0;
-        margin-right: 8px;
-      }
-      h3 {
-        margin-bottom: 0.5em;
-      }
-      .row {
-        margin-bottom: 12px;
-        margin-top: 12px;
-        display: block;
-      }
-      .side-by-side {
-        display: flex;
-      }
-      .side-by-side > * {
-        flex: 1 1 0%;
-        padding-right: 4px;
       }
     `;
   }

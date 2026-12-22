@@ -17,7 +17,7 @@ export const PresetList = [
   'placeholder',
 ] as const;
 
-export const PresetObject: { [key: string]: EntitySettings } = {
+export const PresetObject: Record<PresetType, EntitySettings> = {
   battery: {
     consumer: true,
     icon: 'mdi:battery-outline',
