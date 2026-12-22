@@ -19,11 +19,12 @@ export class ItemsEditor extends LitElement {
   private _entityKeys = new WeakMap<EntitySettings, string>();
 
   private _getKey(action: EntitySettings) {
-    if (!this._entityKeys.has(action)) {
-      this._entityKeys.set(action, Math.random().toString());
+    let key = this._entityKeys.get(action);
+    if (!key) {
+      key = Math.random().toString();
+      this._entityKeys.set(action, key);
     }
-
-    return this._entityKeys.get(action)!;
+    return key;
   }
 
   public disconnectedCallback() {
@@ -107,8 +108,9 @@ export class ItemsEditor extends LitElement {
       return;
     }
     const value = ev.detail.value;
-    const index = (ev.target as any).index;
-    const newConfigEntities = this.entities!.concat();
+    const index = (ev.target as EditorTarget).index;
+    if (index === undefined) return;
+    const newConfigEntities = this.entities.concat();
 
     newConfigEntities[index] = {
       ...newConfigEntities[index],
@@ -121,8 +123,8 @@ export class ItemsEditor extends LitElement {
   private _removeRow(ev: Event): void {
     ev.stopPropagation();
     const index = (ev.currentTarget as EditorTarget).index;
-    if (index !== undefined) {
-      const entities = this.entities!.concat();
+    if (index !== undefined && this.entities) {
+      const entities = this.entities.concat();
       entities.splice(index, 1);
       fireCustomEvent<EntitySettings[]>(this, 'config-changed', entities);
     }
@@ -144,7 +146,7 @@ export class ItemsEditor extends LitElement {
     }
 
     const preset = this._selectedPreset || 'placeholder';
-    const entity_id = (this.shadowRoot!.querySelector('.add-entity') as HTMLElementValue).value;
+    const entity_id = this.renderRoot.querySelector<HTMLElementValue>('.add-entity')?.value;
 
     const item = Object.assign({}, DefaultItem, PresetObject[preset], {
       entity: entity_id,

@@ -35,9 +35,8 @@ class ActionHandler extends HTMLElement implements ActionHandlerMock {
       return;
     }
 
-    if (element.actionHandler) {
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      element.removeEventListener('click', element.actionHandler.end!);
+    if (element.actionHandler?.end) {
+      element.removeEventListener('click', element.actionHandler.end);
     }
     element.actionHandler = { options };
 
@@ -100,7 +99,6 @@ export const actionHandler = directive(
       actionHandlerBind(part.element as ActionHandlerElement, options);
       return noChange;
     }
-    // eslint-disable-next-line @typescript-eslint/no-empty-function, @typescript-eslint/no-unused-vars
     render(_options?: ActionHandlerOptions) {}
   },
 );

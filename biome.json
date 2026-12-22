@@ -26,5 +26,17 @@
     "rules": {
       "preset": "recommended"
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/utils/hass-types/**", "src/editor/ha-form.ts", "src/deep-equal.ts"],
+      "linter": {
+        "rules": {
+          "complexity": { "noBannedTypes": "off" },
+          "style": { "noNonNullAssertion": "off" },
+          "suspicious": { "noExplicitAny": "off" }
+        }
+      }
+    }
+  ]
 }

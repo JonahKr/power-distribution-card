@@ -1,6 +1,5 @@
 // From https://github.com/epoberezkin/fast-deep-equal
 // MIT License - Copyright (c) 2017 Evgeny Poberezkin
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const deepEqual = (a: any, b: any): boolean => {
   if (a === b) {
     return true;
@@ -11,7 +10,6 @@ export const deepEqual = (a: any, b: any): boolean => {
       return false;
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let i: number | [any, any];
     let length: number;
     if (Array.isArray(a)) {
@@ -57,10 +55,8 @@ export const deepEqual = (a: any, b: any): boolean => {
     }
 
     if (ArrayBuffer.isView(a) && ArrayBuffer.isView(b)) {
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
       // @ts-expect-error
       length = a.length;
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
       // @ts-expect-error
       if (length !== b.length) {
         return false;

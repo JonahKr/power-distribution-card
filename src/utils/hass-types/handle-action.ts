@@ -40,11 +40,7 @@ export const handleAction = async (
     };
   }
 
-  if (
-    actionConfig.confirmation &&
-    (!actionConfig.confirmation.exemptions ||
-      !actionConfig.confirmation.exemptions.some((e) => e.user === hass!.user?.id))
-  ) {
+  if (actionConfig.confirmation && !actionConfig.confirmation.exemptions?.some((e) => e.user === hass!.user?.id)) {
     forwardHaptic(node, 'warning');
 
     let serviceName: string | undefined;

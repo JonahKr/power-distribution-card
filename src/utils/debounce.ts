@@ -6,7 +6,7 @@
 // leading edge. The trailing edge only fires if there were additional calls
 // during the wait period.
 
-export const debounce = <T extends any[]>(func: (...args: T) => void, wait: number, immediate = false) => {
+export const debounce = <T extends unknown[]>(func: (...args: T) => void, wait: number, immediate = false) => {
   let timeout: number | undefined;
   let trailingArgs: T | undefined;
 

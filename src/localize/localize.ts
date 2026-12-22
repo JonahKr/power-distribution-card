@@ -24,12 +24,12 @@ export function localize(string: string, capitalized = false, search = '', repla
   let translated: string;
   try {
     translated = string.split('.').reduce((o, i) => o[i], languages[lang]);
-  } catch (e) {
-    translated = string.split('.').reduce((o, i) => o[i], languages['en']) as unknown as string;
+  } catch {
+    translated = string.split('.').reduce((o, i) => o[i], languages.en) as unknown as string;
   }
 
   if (translated === undefined)
-    translated = string.split('.').reduce((o, i) => o[i], languages['en']) as unknown as string;
+    translated = string.split('.').reduce((o, i) => o[i], languages.en) as unknown as string;
 
   if (search !== '' && replace !== '') {
     translated = translated.replace(search, replace);
@@ -43,5 +43,5 @@ function capitalizeFirstLetter(string: string) {
 }
 
 export function computeLabel(schema: HaFormSchema) {
-  return `${localize('editor.settings.' + schema.name)} ${!schema.required ? `(${localize('editor.optional')})` : ''}`;
+  return `${localize(`editor.settings.${schema.name}`)} ${!schema.required ? `(${localize('editor.optional')})` : ''}`;
 }

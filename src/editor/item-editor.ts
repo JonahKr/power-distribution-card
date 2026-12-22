@@ -6,7 +6,7 @@ import { COLOR_RULES_EDITOR_TAG, ITEM_EDITOR_TAG } from '../card-tags';
 import { localize } from '../localize/localize';
 import { PresetList } from '../presets';
 import type { EntitySettings } from '../types';
-import { fireCustomEvent, fireEvent, type HomeAssistant } from '../utils';
+import { fireCustomEvent, type HomeAssistant } from '../utils';
 import { type ColorRule, isLegacyColorConfig, normalizeExact, roundForCompare, toRules } from '../utils/color-rules';
 import type { HaFormCondition, HaFormSchema } from './ha-form';
 import './color-rules-editor';
@@ -37,7 +37,7 @@ const BASE_SCHEMA: HaFormSchema[] = [
           { name: 'name', selector: { text: {} } },
           { name: 'icon', selector: { icon: {} } },
           { name: 'attribute', selector: { attribute: {} }, context: { filter_entity: 'entity' }, visible: HAS_ENTITY },
-          { name: 'preset', selector: { select: { options: PresetList as any as string[], mode: 'dropdown' } } },
+          { name: 'preset', selector: { select: { options: [...PresetList], mode: 'dropdown' } } },
         ],
       },
     ],
@@ -46,7 +46,7 @@ const BASE_SCHEMA: HaFormSchema[] = [
     name: 'Value Settings',
     type: 'expandable',
     flatten: true,
-    title: localize('editor.settings.value', true) + ' ' + localize('editor.settings.settings', true),
+    title: `${localize('editor.settings.value', true)} ${localize('editor.settings.settings', true)}`,
     icon: 'mdi:numeric',
     schema: [
       {
@@ -152,7 +152,7 @@ export class ItemEditor extends LitElement {
 
   private _computeLabel = (schema: HaFormSchema) => {
     const key = PRESET_LABEL_MAP[schema.name] ?? schema.name;
-    return `${localize('editor.settings.' + key)} ${!schema.required ? `(${localize('editor.optional')})` : ''}`;
+    return `${localize(`editor.settings.${key}`)} ${!schema.required ? `(${localize('editor.optional')})` : ''}`;
   };
 
   protected render() {
@@ -270,7 +270,7 @@ export class ItemEditor extends LitElement {
     ev.stopPropagation();
     if (!this.config || !this.hass) return;
 
-    fireEvent<any>(this, 'config-changed', ev.detail.value);
+    fireCustomEvent<EntitySettings>(this, 'config-changed', ev.detail.value);
   }
 
   private _colorChanged(key: ColorKey, rules: ColorRule[] | undefined): void {

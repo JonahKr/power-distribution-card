@@ -59,7 +59,7 @@ export class ItemEditor extends LitElement {
       bar_bg_color: 'background_color',
     };
     const name = nameMap[schema.name] ?? schema.name;
-    return localize('editor.settings.' + name);
+    return localize(`editor.settings.${name}`);
   };
 
   protected render() {
@@ -142,7 +142,7 @@ export class ItemEditor extends LitElement {
     if (deepEqual(this.config[this._selectedCard], ev.detail.value)) return;
 
     // Replace value for current index in readonly config
-    this.config = this.config!.map((item, index) => (index === this._selectedCard ? ev.detail.value : item));
+    this.config = this.config.map((item, index) => (index === this._selectedCard ? ev.detail.value : item));
 
     fireCustomEvent(this, 'config-changed', this.config);
   }

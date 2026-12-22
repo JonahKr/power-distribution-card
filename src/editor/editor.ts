@@ -4,8 +4,7 @@ import { property, state } from 'lit/decorators.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { BAR_EDITOR_TAG, EDITOR_TAG, ITEM_EDITOR_TAG, ITEMS_EDITOR_TAG } from '../card-tags';
 import { computeLabel, localize } from '../localize/localize';
-import type { CustomValueEvent, EntitySettings, PDCConfig } from '../types';
-import { getLovelace } from '../utils';
+import type { CustomValueEvent, EditorTarget, EntitySettings, PDCConfig } from '../types';
 
 import './item-editor';
 import './items-editor';
@@ -13,6 +12,7 @@ import './bar-editor';
 
 import { fireEvent, type HomeAssistant } from '../utils';
 import { loadHaComponents } from '../utils/ha-component-loader';
+import { migrateCenter } from '../utils/migrate-center';
 import type { HaFormSchema } from './ha-form';
 
 /**
@@ -40,22 +40,12 @@ export class PowerDistributionCardEditor extends LitElement {
   @state() private _activeEditor: Editor = { type: 'main' };
 
   public setConfig(config: PDCConfig) {
-    // Migrate old format: center.content -> center.bars or center.card
-    if (config.center && 'content' in config.center) {
-      const oldContent = (config.center as any).content;
-      const { content: _removed, ..._centerWithoutContent } = config.center as any;
-      let newCenter: PDCConfig['center'];
-      if (config.center.type === 'bars') {
-        newCenter = { ..._centerWithoutContent, bars: oldContent };
-      } else if (config.center.type === 'card') {
-        newCenter = { ..._centerWithoutContent, card: oldContent };
-      } else {
-        newCenter = _centerWithoutContent;
-      }
-      this._config = { ...config, center: newCenter };
-      fireEvent(this, 'config-changed', { config: this._config });
-    } else {
+    const center = migrateCenter(config.center);
+    if (center === config.center) {
       this._config = config;
+    } else {
+      this._config = { ...config, center };
+      fireEvent(this, 'config-changed', { config: this._config });
     }
   }
 
@@ -95,13 +85,13 @@ export class PowerDistributionCardEditor extends LitElement {
     return html`${content}`;
   }
 
-  protected _enableCenterEditor(ev: any): void {
+  protected _enableCenterEditor(ev: Event): void {
     ev.stopPropagation();
 
-    this._activeEditor = { type: ev.currentTarget.value };
+    this._activeEditor = { type: (ev.currentTarget as EditorTarget).value as EditorType };
   }
 
-  protected _enableItemEditor(ev: any): void {
+  protected _enableItemEditor(ev: CustomEvent<number>): void {
     ev.stopPropagation();
 
     this._activeEditor = {
@@ -123,12 +113,8 @@ export class PowerDistributionCardEditor extends LitElement {
     const detail = ev.detail;
     if (target && detail) {
       if (target.configValue) {
-        let value: any = detail;
-
-        // Specific Case
-        if (target.configValue === 'center.type') {
-          value = detail.value;
-        }
+        // ha-select wraps its value, the bar and items editors send the plain value
+        const value = target.configValue === 'center.type' ? detail.value : detail;
 
         // We split the target configValue by '.' to allow for nested config values of depth 1
         const configValues = target.configValue.split('.');
@@ -246,16 +232,6 @@ export class PowerDistributionCardEditor extends LitElement {
       >
       to check out the latest and best way to add it.
     `;
-  }
-
-  private _cardChanged(ev: CustomEvent): void {
-    ev.stopPropagation();
-    if (!this._config || !this.hass) return;
-    this._config = {
-      ...this._config,
-      center: { ...this._config.center, card: ev.detail.config },
-    };
-    fireEvent(this, 'config-changed', { config: this._config });
   }
 
   /**

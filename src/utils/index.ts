@@ -1,6 +1,5 @@
 export { createThing } from './create-thing';
 export * from './custom-cards';
-export { getLovelace } from './get-lovelace';
 export type { ActionConfig } from './hass-types/action';
 export * from './hass-types/action_handler';
 export * from './hass-types/event';

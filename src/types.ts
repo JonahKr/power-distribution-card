@@ -6,7 +6,7 @@ import type { NavigateOptions } from './utils/hass-types/navigate';
 declare global {
   interface HASSDomEvents {
     action: { action: string };
-    'config-changed': { config: any };
+    'config-changed': { config: PDCConfig };
     'hass-more-info': { entityId: string };
     'll-custom': ActionConfig;
     'll-rebuild': Record<string, unknown>;

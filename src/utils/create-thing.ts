@@ -1,10 +1,10 @@
 import { fireEvent } from './hass-types/fire_event';
-import type { LovelaceCardConfig } from './hass-types/lovelace';
+import type { LovelaceCard, LovelaceCardConfig } from './hass-types/lovelace';
 
 const TIMEOUT = 2000;
 
 const _createErrorCardElement = (error: string, config: LovelaceCardConfig) => {
-  const el = document.createElement('hui-error-card') as any;
+  const el = document.createElement('hui-error-card') as LovelaceCard;
   try {
     el.setConfig({ type: 'error', error, config });
   } catch (_err) {
@@ -14,7 +14,7 @@ const _createErrorCardElement = (error: string, config: LovelaceCardConfig) => {
 };
 
 const _createElement = (tag: string, config: LovelaceCardConfig) => {
-  const element = document.createElement(tag) as any;
+  const element = document.createElement(tag) as LovelaceCard;
   try {
     element.setConfig(config);
   } catch (err) {

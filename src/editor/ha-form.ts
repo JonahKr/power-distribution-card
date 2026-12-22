@@ -184,7 +184,6 @@ export type Selector =
   | UiActionSelector;
 
 export interface ActionSelector {
-  // eslint-disable-next-line @typescript-eslint/ban-types
   action: {};
 }
 
@@ -218,17 +217,14 @@ export interface AttributeSelector {
 }
 
 export interface BooleanSelector {
-  // eslint-disable-next-line @typescript-eslint/ban-types
   boolean: {};
 }
 
 export interface ColorRGBSelector {
-  // eslint-disable-next-line @typescript-eslint/ban-types
   color_rgb: {};
 }
 
 export interface UiColorSelector {
-  // eslint-disable-next-line @typescript-eslint/ban-types
   ui_color: {};
 }
 
@@ -240,12 +236,10 @@ export interface ColorTempSelector {
 }
 
 export interface DateSelector {
-  // eslint-disable-next-line @typescript-eslint/ban-types
   date: {};
 }
 
 export interface DateTimeSelector {
-  // eslint-disable-next-line @typescript-eslint/ban-types
   datetime: {};
 }
 
@@ -297,7 +291,6 @@ export interface LocationSelectorValue {
 }
 
 export interface MediaSelector {
-  // eslint-disable-next-line @typescript-eslint/ban-types
   media: {};
 }
 
@@ -325,7 +318,6 @@ export interface NumberSelector {
 }
 
 export interface ObjectSelector {
-  // eslint-disable-next-line @typescript-eslint/ban-types
   object: {};
 }
 
@@ -380,16 +372,13 @@ export interface TargetSelector {
 }
 
 export interface TemplateSelector {
-  // eslint-disable-next-line @typescript-eslint/ban-types
   template: {};
 }
 
 export interface ThemeSelector {
-  // eslint-disable-next-line @typescript-eslint/ban-types
   theme: {};
 }
 export interface TimeSelector {
-  // eslint-disable-next-line @typescript-eslint/ban-types
   time: {};
 }
 

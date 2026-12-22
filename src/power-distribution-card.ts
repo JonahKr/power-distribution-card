@@ -14,6 +14,7 @@ import './editor/editor';
 import { CARD_TAG, EDITOR_TAG } from './card-tags';
 import { deepEqual } from './deep-equal';
 import {
+  type ActionConfigParams,
   type ActionHandlerEvent,
   formatNumber,
   type HomeAssistant,
@@ -27,6 +28,7 @@ import {
 import { type ColorConfig, isLegacyColorConfig, resolveColor, roundForCompare, toRules } from './utils/color-rules';
 import { computeCssColor } from './utils/compute-color';
 import { debounce } from './utils/debounce';
+import { migrateCenter } from './utils/migrate-center';
 
 console.info(
   `%c POWER-DISTRIBUTION-CARD %c ${version} `,
@@ -104,18 +106,7 @@ export class PowerDistributionCard extends LitElement {
     //The Addition of the last object is needed to override the entities array for the preset settings
     const _config = Object.assign({}, DefaultConfig, config);
 
-    // Migrate old format: center.content -> center.bars or center.card
-    if (_config.center && 'content' in _config.center) {
-      const oldContent = (_config.center as any).content;
-      const { content: _removed, ..._centerWithoutContent } = _config.center as any;
-      if (_config.center.type === 'bars') {
-        _config.center = { ..._centerWithoutContent, bars: oldContent as BarSettings[] };
-      } else if (_config.center.type === 'card') {
-        _config.center = { ..._centerWithoutContent, card: oldContent as import('./utils').LovelaceCardConfig };
-      } else {
-        _config.center = _centerWithoutContent;
-      }
-    }
+    _config.center = migrateCenter(_config.center);
 
     // Applying Defaults depending on preset
     _config.entities = config.entities.map((item) => {
@@ -314,19 +305,8 @@ export class PowerDistributionCard extends LitElement {
 
   private _handleAction(ev: ActionHandlerEvent): void {
     if (this.hass && this._config && ev.detail.action) {
-      handleAction(
-        this,
-        this.hass,
-        {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          entity: (ev.currentTarget as any).entity,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          tap_action: (ev.currentTarget as any).tap_action,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          double_tap_action: (ev.currentTarget as any).double_tap_action,
-        },
-        ev.detail.action,
-      );
+      const { entity, tap_action, double_tap_action } = ev.currentTarget as HTMLElement & ActionConfigParams;
+      handleAction(this, this.hass, { entity, tap_action, double_tap_action }, ev.detail.action);
     }
   }
 
@@ -357,7 +337,7 @@ export class PowerDistributionCard extends LitElement {
       }
       if (Math.abs(math_value) > 999) {
         math_value /= 1000;
-        unit_of_display = 'k' + uom_suffix;
+        unit_of_display = `k${uom_suffix}`;
       } else {
         unit_of_display = uom_suffix;
       }
@@ -373,18 +353,17 @@ export class PowerDistributionCard extends LitElement {
     const [formatValue, formatted_math_value] = this._formatValue(math_value, item.entity, item.decimals);
 
     //NaNFlag for Offline Sensors for example
-    const NanFlag = isNaN(formatted_math_value);
+    const NanFlag = Number.isNaN(formatted_math_value);
 
     // Secondary info
     let secondary_info: string | undefined;
     if (item.secondary_info_entity) {
       if (item.secondary_info_attribute) {
-        secondary_info =
-          this._state({ entity: item.secondary_info_entity, attribute: item.secondary_info_attribute }) + '';
+        secondary_info = `${this._state({ entity: item.secondary_info_entity, attribute: item.secondary_info_attribute })}`;
       } else {
         const siRaw = this._state({ entity: item.secondary_info_entity }) as string;
 
-        if (isNaN(parseFloat(siRaw))) {
+        if (Number.isNaN(parseFloat(siRaw))) {
           secondary_info = String(siRaw);
         } else {
           secondary_info = `${this._formatValue(parseFloat(siRaw), item.secondary_info_entity, item.secondary_info_decimals)[0]}${this._state({ entity: item.secondary_info_entity, attribute: 'unit_of_measurement' }) || ''}`;
@@ -403,13 +382,13 @@ export class PowerDistributionCard extends LitElement {
     let icon = item.icon;
     if (item.preset === 'battery' && item.battery_percentage_entity) {
       const bat_val = this._val({ entity: item.battery_percentage_entity });
-      if (!isNaN(bat_val)) {
+      if (!Number.isNaN(bat_val)) {
         icon = 'mdi:battery';
         // mdi:battery-100 and -0 don't exist thats why we have to handle it seperately
         if (bat_val < 5) {
           icon = 'mdi:battery-outline';
         } else if (bat_val < 95) {
-          icon = 'mdi:battery-' + (bat_val / 10).toFixed(0) + '0';
+          icon = `mdi:battery-${(bat_val / 10).toFixed(0)}0`;
         }
       }
     }
@@ -627,7 +606,7 @@ export class PowerDistributionCard extends LitElement {
       const helpers = await window.loadCardHelpers();
       element = helpers.createCardElement(cardConfig);
     } else {
-      element = createThing(cardConfig) as LovelaceCard;
+      element = createThing(cardConfig);
     }
     if (this.hass) {
       element.hass = this.hass;
