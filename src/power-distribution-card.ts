@@ -1,25 +1,32 @@
-import { LitElement, html, TemplateResult, PropertyValues, CSSResultGroup } from 'lit';
+import { type CSSResultGroup, html, LitElement, type PropertyValues, type TemplateResult } from 'lit';
 
 import { customElement, property, state } from 'lit/decorators.js';
-
-import { createThing } from './utils';
-
 import { version } from '../package.json';
-
-import { PDCConfig, EntitySettings, ArrowStates, BarSettings } from './types';
-import { DefaultItem, DefaultConfig, PresetList, PresetObject } from './presets';
-import { styles, narrow_styles } from './styles';
-import { localize } from './localize/localize';
 import { actionHandler } from './action-handler';
+import { localize } from './localize/localize';
+import { DefaultConfig, DefaultItem, PresetList, PresetObject } from './presets';
+import { narrow_styles, styles } from './styles';
+import type { ArrowStates, BarSettings, EntitySettings, PDCConfig } from './types';
+import { createThing } from './utils';
 
 import './editor/editor';
 
-import { ActionHandlerEvent, handleAction, hasAction, HomeAssistant, LovelaceCard, LovelaceCardConfig, LovelaceGridOptions, registerCustomCard, formatNumber } from './utils';
 import { CARD_TAG, EDITOR_TAG } from './card-tags';
-import { computeCssColor } from './utils/compute-color';
-import { ColorConfig, isLegacyColorConfig, resolveColor, roundForCompare, toRules } from './utils/color-rules';
-import { debounce } from './utils/debounce';
 import { deepEqual } from './deep-equal';
+import {
+  type ActionHandlerEvent,
+  formatNumber,
+  type HomeAssistant,
+  handleAction,
+  hasAction,
+  type LovelaceCard,
+  type LovelaceCardConfig,
+  type LovelaceGridOptions,
+  registerCustomCard,
+} from './utils';
+import { type ColorConfig, isLegacyColorConfig, resolveColor, roundForCompare, toRules } from './utils/color-rules';
+import { computeCssColor } from './utils/compute-color';
+import { debounce } from './utils/debounce';
 
 console.info(
   `%c POWER-DISTRIBUTION-CARD %c ${version} `,
@@ -153,8 +160,8 @@ export class PowerDistributionCard extends LitElement {
       });
 
       this._config.center = {
-          ...this._config.center,
-          bars: bars,
+        ...this._config.center,
+        bars: bars,
       };
     }
 
@@ -211,11 +218,8 @@ export class PowerDistributionCard extends LitElement {
     this._narrow = card.offsetWidth < 400;
   }
 
-
-  private _formatValue(rawValue: number, entity?: string, decimals?: number):  [string, number] {
-    const precision = decimals != null
-      ? decimals
-      : (entity ? (this.hass.entities[entity]?.display_precision ?? 2) : 2);
+  private _formatValue(rawValue: number, entity?: string, decimals?: number): [string, number] {
+    const precision = decimals != null ? decimals : entity ? (this.hass.entities[entity]?.display_precision ?? 2) : 2;
     const factor = 10 ** precision;
     const rounded = Math.round(rawValue * factor) / factor;
     return [formatNumber(rounded, this.hass.locale), rounded];
@@ -366,7 +370,7 @@ export class PowerDistributionCard extends LitElement {
     math_value = item.display_abs ? Math.abs(math_value) : math_value;
 
     // Decimal Precision
-    let [formatValue, formatted_math_value] = this._formatValue(math_value, item.entity, item.decimals);
+    const [formatValue, formatted_math_value] = this._formatValue(math_value, item.entity, item.decimals);
 
     //NaNFlag for Offline Sensors for example
     const NanFlag = isNaN(formatted_math_value);
@@ -424,24 +428,32 @@ export class PowerDistributionCard extends LitElement {
 
       grid_buy_sell = html`
         <div class="buy-sell">
-          ${item.grid_buy_entity
-          ? html`<div class="grid-buy">
+          ${
+            item.grid_buy_entity
+              ? html`<div class="grid-buy">
                 B:
-                ${gridBuyValue}${this._state({
-            entity: item.grid_buy_entity,
-            attribute: 'unit_of_measurement',
-          }) || undefined}
+                ${gridBuyValue}${
+                  this._state({
+                    entity: item.grid_buy_entity,
+                    attribute: 'unit_of_measurement',
+                  }) || undefined
+                }
               </div>`
-          : undefined}
-          ${item.grid_sell_entity
-          ? html`<div class="grid-sell">
+              : undefined
+          }
+          ${
+            item.grid_sell_entity
+              ? html`<div class="grid-sell">
                 S:
-                ${gridSellValue}${this._state({
-            entity: item.grid_sell_entity,
-            attribute: 'unit_of_measurement',
-          }) || undefined}
+                ${gridSellValue}${
+                  this._state({
+                    entity: item.grid_sell_entity,
+                    attribute: 'unit_of_measurement',
+                  }) || undefined
+                }
               </div>`
-          : undefined}
+              : undefined
+          }
         </div>
       `;
     }
@@ -451,7 +463,11 @@ export class PowerDistributionCard extends LitElement {
     const color_value = roundForCompare(item.invert_arrow ? value * -1 : value);
     const colorFor = (key: 'icon_color' | 'arrow_color') =>
       item[`secondary_info_${key}`] && item.secondary_info_entity
-        ? this._resolveColor(item, item[key], this._state({ entity: item.secondary_info_entity, attribute: item.secondary_info_attribute }))
+        ? this._resolveColor(
+            item,
+            item[key],
+            this._state({ entity: item.secondary_info_entity, attribute: item.secondary_info_attribute }),
+          )
         : this._resolveColor(item, item[key], color_value, state);
     const icon_color = colorFor('icon_color');
     const arrow_color = colorFor('arrow_color');
@@ -463,8 +479,8 @@ export class PowerDistributionCard extends LitElement {
         .double_tap_action=${item.double_tap_action}
         @action=${this._handleAction}
         .actionHandler=${actionHandler({
-      hasDoubleClick: hasAction(item.double_tap_action),
-    })}
+          hasDoubleClick: hasAction(item.double_tap_action),
+        })}
       >
         <badge>
           <icon>
@@ -475,22 +491,23 @@ export class PowerDistributionCard extends LitElement {
         </badge>
         <value>
           <p>${NanFlag ? `` : formatValue} ${NanFlag ? `` : unit_of_display}</p>
-          ${!item.hide_arrows
-        ? this._render_arrow(
-          //This takes the side the item is on (index even = left) into account for the arrows
-          value == 0 || NanFlag
-            ? 'none'
-            : index % 2 == 0
-              ? state > 0
-                ? 'right'
-                : 'left'
-              : state > 0
-                ? 'left'
-                : 'right',
-          arrow_color,
-        )
-        : html``
-      }
+          ${
+            !item.hide_arrows
+              ? this._render_arrow(
+                  //This takes the side the item is on (index even = left) into account for the arrows
+                  value == 0 || NanFlag
+                    ? 'none'
+                    : index % 2 == 0
+                      ? state > 0
+                        ? 'right'
+                        : 'left'
+                      : state > 0
+                        ? 'left'
+                        : 'right',
+                  arrow_color,
+                )
+              : html``
+          }
         </value>
       </item>
     `;
@@ -568,8 +585,8 @@ export class PowerDistributionCard extends LitElement {
           .double_tap_action=${element.double_tap_action}
           @action=${this._handleAction}
           .actionHandler=${actionHandler({
-        hasDoubleClick: hasAction(element.double_tap_action),
-      })}
+            hasDoubleClick: hasAction(element.double_tap_action),
+          })}
           style="${element.tap_action || element.double_tap_action ? 'cursor: pointer;' : ''}"
         >
           <p class="bar-percentage">${Math.round(barHeight)}${element.unit_of_measurement || '%'}</p>

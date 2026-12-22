@@ -1,5 +1,5 @@
 export type LocalizeKeys =
-  | FlattenObjectKeys<Omit<TranslationDict, "supervisor">>
+  | FlattenObjectKeys<Omit<TranslationDict, 'supervisor'>>
   | `panel.${string}`
   | `ui.card.alarm_control_panel.${string}`
   | `ui.card.weather.attributes.${string}`
@@ -16,7 +16,7 @@ export type LocalizeKeys =
   | `ui.dialogs.quick-bar.commands.${string}`
   | `ui.dialogs.unhealthy.reasons.${string}`
   | `ui.dialogs.unsupported.reasons.${string}`
-  | `ui.panel.config.${string}.${"caption" | "description"}`
+  | `ui.panel.config.${string}.${'caption' | 'description'}`
   | `ui.panel.config.dashboard.${string}`
   | `ui.panel.config.storage.segments.${string}`
   | `ui.panel.config.zha.${string}`
@@ -27,10 +27,7 @@ export type LocalizeKeys =
   | `component.${string}`;
 
 // Tweaked from https://www.raygesualdo.com/posts/flattening-object-keys-with-typescript-types
-export type FlattenObjectKeys<
-  T extends Record<string, any>,
-  Key extends keyof T = keyof T,
-> = Key extends string
+export type FlattenObjectKeys<T extends Record<string, any>, Key extends keyof T = keyof T> = Key extends string
   ? T[Key] extends Record<string, unknown>
     ? `${Key}.${FlattenObjectKeys<T[Key]>}`
     : `${Key}`

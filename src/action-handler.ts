@@ -1,8 +1,7 @@
 import { noChange } from 'lit';
-import { AttributePart, directive, Directive, DirectiveParameters } from 'lit/directive.js';
-
-import { deepEqual } from './deep-equal';
+import { type AttributePart, Directive, type DirectiveParameters, directive } from 'lit/directive.js';
 import { ACTION_HANDLER_TAG } from './card-tags';
+import { deepEqual } from './deep-equal';
 import { fireEvent } from './utils';
 
 export const actions = ['more-info', 'toggle', 'navigate', 'url', 'call-service', 'none'] as const;

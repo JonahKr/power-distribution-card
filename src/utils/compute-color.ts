@@ -1,36 +1,32 @@
 export const THEME_COLORS = new Set([
-  "primary",
-  "accent",
-  "red",
-  "pink",
-  "purple",
-  "deep-purple",
-  "indigo",
-  "blue",
-  "light-blue",
-  "cyan",
-  "teal",
-  "green",
-  "light-green",
-  "lime",
-  "yellow",
-  "amber",
-  "orange",
-  "deep-orange",
-  "brown",
-  "light-grey",
-  "grey",
-  "dark-grey",
-  "blue-grey",
-  "black",
-  "white",
+  'primary',
+  'accent',
+  'red',
+  'pink',
+  'purple',
+  'deep-purple',
+  'indigo',
+  'blue',
+  'light-blue',
+  'cyan',
+  'teal',
+  'green',
+  'light-green',
+  'lime',
+  'yellow',
+  'amber',
+  'orange',
+  'deep-orange',
+  'brown',
+  'light-grey',
+  'grey',
+  'dark-grey',
+  'blue-grey',
+  'black',
+  'white',
 ]);
 
-const YAML_ONLY_THEMES_COLORS = new Set([
-  "primary-text",
-  "secondary-text",
-  "disabled",
-]);
+const YAML_ONLY_THEMES_COLORS = new Set(['primary-text', 'secondary-text', 'disabled']);
 
 export function computeCssVariableName(color: string): string {
   if (THEME_COLORS.has(color) || YAML_ONLY_THEMES_COLORS.has(color)) {
@@ -52,7 +48,7 @@ export function computeCssColor(color: string): string {
  * Accepts: hex colors (#xxx, #xxxxxx), theme colors, and valid CSS color names.
  */
 export function isValidColorString(color: string | undefined): boolean {
-  if (!color || typeof color !== "string") {
+  if (!color || typeof color !== 'string') {
     return false;
   }
 
@@ -72,7 +68,7 @@ export function isValidColorString(color: string | undefined): boolean {
   try {
     const style = new Option().style;
     style.color = color;
-    return style.color !== "";
+    return style.color !== '';
   } catch {
     return false;
   }

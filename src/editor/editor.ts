@@ -1,26 +1,19 @@
-import { LitElement, TemplateResult, html, css, CSSResultGroup, nothing } from 'lit';
-import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
-import { property, state } from 'lit/decorators.js';
-import { EDITOR_TAG, ITEM_EDITOR_TAG, BAR_EDITOR_TAG, ITEMS_EDITOR_TAG } from '../card-tags';
-
-
 import { mdiPencil } from '@mdi/js';
-
-import { getLovelace } from '../utils';
-import {
-  PDCConfig,
-  EntitySettings,
-  CustomValueEvent,
-} from '../types';
+import { type CSSResultGroup, css, html, LitElement, nothing, type TemplateResult } from 'lit';
+import { property, state } from 'lit/decorators.js';
+import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
+import { BAR_EDITOR_TAG, EDITOR_TAG, ITEM_EDITOR_TAG, ITEMS_EDITOR_TAG } from '../card-tags';
 import { computeLabel, localize } from '../localize/localize';
+import type { CustomValueEvent, EntitySettings, PDCConfig } from '../types';
+import { getLovelace } from '../utils';
 
 import './item-editor';
 import './items-editor';
 import './bar-editor';
 
+import { fireEvent, type HomeAssistant } from '../utils';
 import { loadHaComponents } from '../utils/ha-component-loader';
-import { HaFormSchema } from './ha-form';
-import { fireEvent, HomeAssistant } from '../utils';
+import type { HaFormSchema } from './ha-form';
 
 /**
  * Editor Settings
@@ -33,7 +26,7 @@ type EditorType = 'main' | 'item' | 'bars' | 'card';
 type Editor = {
   type: EditorType;
   index?: number;
-}
+};
 
 const SCHEMA: HaFormSchema[] = [
   { name: 'title', selector: { text: {} } },
@@ -142,12 +135,14 @@ export class PowerDistributionCardEditor extends LitElement {
 
         this._config = {
           ...this._config,
-          [configValues[0]]: configValues.length > 1 ? {
-            ...this._config[configValues[0]],
-            [configValues[1]]: value,
-          } : value,
+          [configValues[0]]:
+            configValues.length > 1
+              ? {
+                  ...this._config[configValues[0]],
+                  [configValues[1]]: value,
+                }
+              : value,
         };
-
       } else {
         // Assuming a return from ha-form
         this._config = detail.value as PDCConfig;
@@ -157,9 +152,7 @@ export class PowerDistributionCardEditor extends LitElement {
     }
   }
 
-
   protected _renderMainEditor(): TemplateResult {
-
     return html`
       <ha-form
         .hass=${this.hass}
@@ -179,14 +172,16 @@ export class PowerDistributionCardEditor extends LitElement {
           .value=${this._config?.center?.type || 'none'}
           .options=${center.map((val) => ({ value: val, label: val }))}
         ></ha-select>
-        ${this._config?.center?.type != 'none'
-        ? html`<ha-icon-button
+        ${
+          this._config?.center?.type != 'none'
+            ? html`<ha-icon-button
               class="edit-icon"
               .value=${this._config?.center?.type}
               .path=${mdiPencil}
               @click="${this._enableCenterEditor}"
             ></ha-icon-button>`
-        : ''}
+            : ''
+        }
         </div>
         <br />
         ${staticHtml`<${unsafeStatic(ITEMS_EDITOR_TAG)}

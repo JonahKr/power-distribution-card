@@ -1,4 +1,4 @@
-import type { LitElement } from "lit";
+import type { LitElement } from 'lit';
 
 interface HaDurationData {
   hours?: number;
@@ -55,14 +55,14 @@ export interface HaFormLogicCondition {
 export type HaFormCondition = HaFormFieldCondition | HaFormLogicCondition;
 
 export interface HaFormGridSchema extends HaFormBaseSchema {
-  type: "grid";
+  type: 'grid';
   flatten?: boolean;
   column_min_width?: string;
   schema: readonly HaFormSchema[];
 }
 
 export interface HaFormExpandableSchema extends HaFormBaseSchema {
-  type: "expandable";
+  type: 'expandable';
   flatten?: boolean;
   title?: string;
   icon?: string;
@@ -73,7 +73,7 @@ export interface HaFormExpandableSchema extends HaFormBaseSchema {
 }
 
 export interface HaFormOptionalActionsSchema extends HaFormBaseSchema {
-  type: "optional_actions";
+  type: 'optional_actions';
   flatten?: boolean;
   schema: readonly HaFormSchema[];
 }
@@ -84,55 +84,51 @@ export interface HaFormSelector extends HaFormBaseSchema {
 }
 
 export interface HaFormConstantSchema extends HaFormBaseSchema {
-  type: "constant";
+  type: 'constant';
   value?: string;
 }
 
 export interface HaFormIntegerSchema extends HaFormBaseSchema {
-  type: "integer";
+  type: 'integer';
   default?: HaFormIntegerData;
   valueMin?: number;
   valueMax?: number;
 }
 
 export interface HaFormSelectSchema extends HaFormBaseSchema {
-  type: "select";
+  type: 'select';
   options: readonly (readonly [string, string])[];
 }
 
 export interface HaFormMultiSelectSchema extends HaFormBaseSchema {
-  type: "multi_select";
-  options:
-    | Record<string, string>
-    | readonly string[]
-    | readonly (readonly [string, string])[];
+  type: 'multi_select';
+  options: Record<string, string> | readonly string[] | readonly (readonly [string, string])[];
 }
 
 export interface HaFormFloatSchema extends HaFormBaseSchema {
-  type: "float";
+  type: 'float';
 }
 
 export interface HaFormStringSchema extends HaFormBaseSchema {
-  type: "string";
+  type: 'string';
   format?: string;
   autocomplete?: string;
   autofocus?: boolean;
 }
 
 export interface HaFormBooleanSchema extends HaFormBaseSchema {
-  type: "boolean";
+  type: 'boolean';
 }
 
 export interface HaFormTimeSchema extends HaFormBaseSchema {
-  type: "positive_time_period_dict";
+  type: 'positive_time_period_dict';
 }
 
 // Type utility to unionize a schema array by flattening any grid schemas
-export type SchemaUnion<
-  SchemaArray extends readonly HaFormSchema[],
-  Schema = SchemaArray[number],
-> = Schema extends HaFormGridSchema | HaFormExpandableSchema
-  ? SchemaUnion<Schema["schema"]> | Schema
+export type SchemaUnion<SchemaArray extends readonly HaFormSchema[], Schema = SchemaArray[number]> = Schema extends
+  | HaFormGridSchema
+  | HaFormExpandableSchema
+  ? SchemaUnion<Schema['schema']> | Schema
   : Schema;
 
 export type HaFormDataContainer = Record<string, HaFormData>;
@@ -159,7 +155,6 @@ export interface HaFormElement extends LitElement {
   data?: HaFormDataContainer | HaFormData;
   label?: string;
 }
-
 
 export type Selector =
   | ActionSelector
@@ -203,14 +198,14 @@ export interface AddonSelector {
 export interface AreaSelector {
   area: {
     entity?: {
-      integration?: EntitySelector["entity"]["integration"];
-      domain?: EntitySelector["entity"]["domain"];
-      device_class?: EntitySelector["entity"]["device_class"];
+      integration?: EntitySelector['entity']['integration'];
+      domain?: EntitySelector['entity']['domain'];
+      device_class?: EntitySelector['entity']['device_class'];
     };
     device?: {
-      integration?: DeviceSelector["device"]["integration"];
-      manufacturer?: DeviceSelector["device"]["manufacturer"];
-      model?: DeviceSelector["device"]["model"];
+      integration?: DeviceSelector['device']['integration'];
+      manufacturer?: DeviceSelector['device']['manufacturer'];
+      model?: DeviceSelector['device']['model'];
     };
     multiple?: boolean;
   };
@@ -260,8 +255,8 @@ export interface DeviceSelector {
     manufacturer?: string;
     model?: string;
     entity?: {
-      domain?: EntitySelector["entity"]["domain"];
-      device_class?: EntitySelector["entity"]["device_class"];
+      domain?: EntitySelector['entity']['domain'];
+      device_class?: EntitySelector['entity']['device_class'];
     };
     multiple?: boolean;
   };
@@ -323,8 +318,8 @@ export interface NumberSelector {
   number: {
     min?: number;
     max?: number;
-    step?: number | "any";
-    mode?: "box" | "slider";
+    step?: number | 'any';
+    mode?: 'box' | 'slider';
     unit_of_measurement?: string;
   };
 }
@@ -343,7 +338,7 @@ export interface SelectSelector {
   select: {
     multiple?: boolean;
     custom_value?: boolean;
-    mode?: "list" | "dropdown";
+    mode?: 'list' | 'dropdown';
     options: string[] | SelectOption[];
   };
 }
@@ -352,19 +347,19 @@ export interface StringSelector {
   text: {
     multiline?: boolean;
     type?:
-      | "number"
-      | "text"
-      | "search"
-      | "tel"
-      | "url"
-      | "email"
-      | "password"
-      | "date"
-      | "month"
-      | "week"
-      | "time"
-      | "datetime-local"
-      | "color";
+      | 'number'
+      | 'text'
+      | 'search'
+      | 'tel'
+      | 'url'
+      | 'email'
+      | 'password'
+      | 'date'
+      | 'month'
+      | 'week'
+      | 'time'
+      | 'datetime-local'
+      | 'color';
     suffix?: string;
   };
 }
@@ -372,14 +367,14 @@ export interface StringSelector {
 export interface TargetSelector {
   target: {
     entity?: {
-      integration?: EntitySelector["entity"]["integration"];
-      domain?: EntitySelector["entity"]["domain"];
-      device_class?: EntitySelector["entity"]["device_class"];
+      integration?: EntitySelector['entity']['integration'];
+      domain?: EntitySelector['entity']['domain'];
+      device_class?: EntitySelector['entity']['device_class'];
     };
     device?: {
-      integration?: DeviceSelector["device"]["integration"];
-      manufacturer?: DeviceSelector["device"]["manufacturer"];
-      model?: DeviceSelector["device"]["model"];
+      integration?: DeviceSelector['device']['integration'];
+      manufacturer?: DeviceSelector['device']['manufacturer'];
+      model?: DeviceSelector['device']['model'];
     };
   };
 }
@@ -398,7 +393,7 @@ export interface TimeSelector {
   time: {};
 }
 
-export type UiAction = Exclude<ActionConfig["action"], "fire-dom-event">;
+export type UiAction = Exclude<ActionConfig['action'], 'fire-dom-event'>;
 
 export interface UiActionSelector {
   ui_action: {
@@ -406,68 +401,68 @@ export interface UiActionSelector {
   } | null;
 }
 export interface ToggleActionConfig extends BaseActionConfig {
-    action: "toggle";
-  }
-  
-  export interface CallServiceActionConfig extends BaseActionConfig {
-    action: "call-service" | "perform-action";
-    /** @deprecated "service" is kept for backwards compatibility. Replaced by "perform_action". */
-    service?: string;
-    perform_action: string;
-    target?: any;
-    /** @deprecated "service_data" is kept for backwards compatibility. Replaced by "data". */
-    service_data?: Record<string, unknown>;
-    data?: Record<string, unknown>;
-  }
-  
-  export interface NavigateActionConfig extends BaseActionConfig {
-    action: "navigate";
-    navigation_path: string;
-  }
-  
-  export interface UrlActionConfig extends BaseActionConfig {
-    action: "url";
-    url_path: string;
-  }
-  
-  export interface MoreInfoActionConfig extends BaseActionConfig {
-    action: "more-info";
-  }
-  
-  export interface NoActionConfig extends BaseActionConfig {
-    action: "none";
-  }
-  
-  export interface CustomActionConfig extends BaseActionConfig {
-    action: "fire-dom-event";
-  }
-  
-  export interface AssistActionConfig extends BaseActionConfig {
-    action: "assist";
-    pipeline_id?: string;
-    start_listening?: boolean;
-  }
-  
-  export interface BaseActionConfig {
-    action: string;
-    confirmation?: ConfirmationRestrictionConfig;
-  }
-  
-  export interface ConfirmationRestrictionConfig {
-    text?: string;
-    exemptions?: RestrictionConfig[];
-  }
-  
-  export interface RestrictionConfig {
-    user: string;
-  }
-  
-  export type ActionConfig =
-    | ToggleActionConfig
-    | CallServiceActionConfig
-    | NavigateActionConfig
-    | UrlActionConfig
-    | MoreInfoActionConfig
-    | AssistActionConfig
-    | NoActionConfig
-    | CustomActionConfig;
+  action: 'toggle';
+}
+
+export interface CallServiceActionConfig extends BaseActionConfig {
+  action: 'call-service' | 'perform-action';
+  /** @deprecated "service" is kept for backwards compatibility. Replaced by "perform_action". */
+  service?: string;
+  perform_action: string;
+  target?: any;
+  /** @deprecated "service_data" is kept for backwards compatibility. Replaced by "data". */
+  service_data?: Record<string, unknown>;
+  data?: Record<string, unknown>;
+}
+
+export interface NavigateActionConfig extends BaseActionConfig {
+  action: 'navigate';
+  navigation_path: string;
+}
+
+export interface UrlActionConfig extends BaseActionConfig {
+  action: 'url';
+  url_path: string;
+}
+
+export interface MoreInfoActionConfig extends BaseActionConfig {
+  action: 'more-info';
+}
+
+export interface NoActionConfig extends BaseActionConfig {
+  action: 'none';
+}
+
+export interface CustomActionConfig extends BaseActionConfig {
+  action: 'fire-dom-event';
+}
+
+export interface AssistActionConfig extends BaseActionConfig {
+  action: 'assist';
+  pipeline_id?: string;
+  start_listening?: boolean;
+}
+
+export interface BaseActionConfig {
+  action: string;
+  confirmation?: ConfirmationRestrictionConfig;
+}
+
+export interface ConfirmationRestrictionConfig {
+  text?: string;
+  exemptions?: RestrictionConfig[];
+}
+
+export interface RestrictionConfig {
+  user: string;
+}
+
+export type ActionConfig =
+  | ToggleActionConfig
+  | CallServiceActionConfig
+  | NavigateActionConfig
+  | UrlActionConfig
+  | MoreInfoActionConfig
+  | AssistActionConfig
+  | NoActionConfig
+  | CustomActionConfig;

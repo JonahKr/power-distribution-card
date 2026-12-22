@@ -1,6 +1,6 @@
-import * as en from './languages/en.json';
+import type { HaFormSchema } from '../editor/ha-form';
 import * as de from './languages/de.json';
-import { HaFormSchema } from '../editor/ha-form';
+import * as en from './languages/en.json';
 import * as sk from './languages/sk.json';
 
 const languages = {
@@ -38,7 +38,7 @@ export function localize(string: string, capitalized = false, search = '', repla
 }
 
 function capitalizeFirstLetter(string: string) {
-  if (!string) return "";
+  if (!string) return '';
   return string.charAt(0).toUpperCase() + string.slice(1);
 }
 

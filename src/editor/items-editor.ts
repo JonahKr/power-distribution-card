@@ -1,15 +1,13 @@
-import { LitElement, html } from 'lit';
-
-import { EditorTarget, EntitySettings, HTMLElementValue } from '../types';
-import { localize } from '../localize/localize';
-import { property, state } from 'lit/decorators.js';
-import { ITEMS_EDITOR_TAG } from '../card-tags';
-import { repeat } from 'lit/directives/repeat.js';
-import { css, CSSResult, nothing } from 'lit';
 import { mdiClose, mdiPencil, mdiPlusCircleOutline } from '@mdi/js';
+import { type CSSResult, css, html, LitElement, nothing } from 'lit';
+import { property, state } from 'lit/decorators.js';
+import { repeat } from 'lit/directives/repeat.js';
+import { ITEMS_EDITOR_TAG } from '../card-tags';
+import { localize } from '../localize/localize';
 import { DefaultItem, PresetList, PresetObject } from '../presets';
+import type { EditorTarget, EntitySettings, HTMLElementValue } from '../types';
 
-import { fireCustomEvent, HomeAssistant } from '../utils';
+import { fireCustomEvent, type HomeAssistant } from '../utils';
 
 export class ItemsEditor extends LitElement {
   @property({ attribute: false }) entities?: EntitySettings[];
@@ -87,7 +85,9 @@ export class ItemsEditor extends LitElement {
           class="add-preset"
           .value=${this._selectedPreset}
           .options=${PresetList.map((val) => ({ value: val, label: val }))}
-          @selected=${(ev: CustomEvent<{ value: string }>) => { this._selectedPreset = ev.detail.value; }}
+          @selected=${(ev: CustomEvent<{ value: string }>) => {
+            this._selectedPreset = ev.detail.value;
+          }}
         ></ha-select>
 
         <ha-entity-picker .hass=${this.hass} name="entity" class="add-entity"></ha-entity-picker>
