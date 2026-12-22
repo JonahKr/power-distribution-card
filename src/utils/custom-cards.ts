@@ -1,4 +1,4 @@
-import { repository } from '../../package.json';
+import { homepage } from '../../package.json';
 import type { GetEntitySuggestion } from './entity-suggestion';
 
 export interface CustomCardEntry {
@@ -21,18 +21,13 @@ export function registerCustomCard(
   description: string,
   getEntitySuggestion?: GetEntitySuggestion,
 ): void {
-  const windowWithCards = window as unknown as Window & {
-    customCards: CustomCardEntry[];
-  };
-
-  windowWithCards.customCards = windowWithCards.customCards || [];
-
-  windowWithCards.customCards.push({
+  window.customCards ??= [];
+  window.customCards.push({
     type,
     name,
     description,
     preview: true,
-    documentationURL: `${repository.url}/readme.md`,
+    documentationURL: homepage,
     getEntitySuggestion,
   });
 }

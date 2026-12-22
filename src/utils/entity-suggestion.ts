@@ -19,21 +19,21 @@ export type GetEntitySuggestion = (
 
 /**
  * Keywords mapped onto presets, checked against the entity id and the friendly name.
- * Ordered most specific first: a "solar battery" sensor should match `battery`,
- * and a "car charger" should not be swallowed by the generic `heating` match.
- * Words that are common in names of single devices (house, load, consumption, storage, utility)
- * are left out on purpose: a wrong guess is worse than letting the user choose.
+ * Ordered most specific first: a "solar battery" sensor should match `battery`.
+ * Words that are common in names of single devices (charger, house, load, consumption, storage, ...)
+ * don't match on their own: a wrong guess is worse than letting the user choose.
+ * German stems match inside of compounds as well, e.g. "Solarleistung".
  */
 const PRESET_KEYWORDS: [PresetType, RegExp][] = [
-  ['battery', /\b(battery|batterie|akku|speicher|bat|soc)\b/],
-  ['car_charger', /\b(car|ev|wallbox|charger|ladepunkt|wallbe|charging)\b/],
-  ['solar', /\b(solar|pv|photovoltaic|photovoltaik|inverter|wechselrichter)\b/],
-  ['grid', /\b(grid|mains|netz|einspeisung|bezug)\b/],
+  ['battery', /battery|batterie|\b(akku|speicher|bat\d*)\b/],
+  ['car_charger', /\b(car|ev|wallbox|ladepunkt|wallbe)\b/],
+  ['solar', /solar|photovoltai[ck]|wechselrichter|\b(pv\d*|mppt|inverter)\b/],
+  ['grid', /netzbezug|netzeinspeisung|\b(grid|mains|netz|einspeisung|bezug)\b/],
   ['wind', /\b(wind|turbine)\b/],
   ['hydro', /\b(hydro|water\s?power|wasserkraft)\b/],
-  ['pool', /\b(pool|swimming)\b/],
-  ['heating', /\b(heating|heater|heizung|boiler|thermal|w(?:a|ae)rmepumpe|heatpump|heat\s?pump)\b/],
-  ['home', /\bhome\b/],
+  ['pool', /\b(pool|poolpumpe|swimming)\b/],
+  ['heating', /heizung|w(a|ae)rmepumpe|\b(heating|heater|boiler|thermal|heat\s?pump)\b/],
+  ['home', /hausverbrauch|\b(home|house) (power|load|consumption|usage)\b/],
 ];
 
 /**
