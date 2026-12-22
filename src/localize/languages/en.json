@@ -2,6 +2,10 @@
   "common": {
     "description": "A Lovelace Card for visualizing power distributions."
   },
+  "suggestions": {
+    "as_consumer": "As consumer",
+    "as_producer": "As producer"
+  },
   "editor": {
     "actions": {
       "add": "Add",

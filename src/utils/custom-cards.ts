@@ -1,17 +1,33 @@
-import { repository } from '../../package.json';
+import { homepage } from '../../package.json';
+import type { GetEntitySuggestion } from './entity-suggestion';
 
-export function registerCustomCard(type: string, name: string, description: string): void {
-  const windowWithCards = window as unknown as Window & {
-    customCards: unknown[];
-  };
+export interface CustomCardEntry {
+  type: string;
+  name: string;
+  description?: string;
+  preview?: boolean;
+  documentationURL?: string;
+  /**
+   * Opt-in for the card picker's "Community" suggestions (Home Assistant 2026.6+).
+   * Ignored by older frontends. See
+   * https://developers.home-assistant.io/blog/2026/05/27/custom-card-suggestions
+   */
+  getEntitySuggestion?: GetEntitySuggestion;
+}
 
-  windowWithCards.customCards = windowWithCards.customCards || [];
-
-  windowWithCards.customCards.push({
+export function registerCustomCard(
+  type: string,
+  name: string,
+  description: string,
+  getEntitySuggestion?: GetEntitySuggestion,
+): void {
+  window.customCards ??= [];
+  window.customCards.push({
     type,
     name,
     description,
     preview: true,
-    documentationURL: `${repository.url}/readme.md`,
+    documentationURL: homepage,
+    getEntitySuggestion,
   });
 }

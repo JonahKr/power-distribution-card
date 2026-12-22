@@ -1,3 +1,5 @@
+import { CARD_TAG } from './card-tags';
+import { localize } from './localize/localize';
 import type { EntitySettings, PDCConfig } from './types';
 
 export type PresetType = (typeof PresetList)[number];
@@ -94,3 +96,18 @@ export const DefaultConfig: PDCConfig = {
     type: 'none',
   },
 };
+
+export function StubConfig(entities: EntitySettings[] = []): PDCConfig {
+  return {
+    type: `custom:${CARD_TAG}`,
+    title: 'Title',
+    entities,
+    center: {
+      type: 'bars',
+      bars: [
+        { preset: 'autarky', name: localize('editor.settings.autarky') },
+        { preset: 'ratio', name: localize('editor.settings.ratio') },
+      ],
+    },
+  };
+}

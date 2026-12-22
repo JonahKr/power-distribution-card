@@ -5,13 +5,14 @@ import { actionHandler } from './action-handler';
 import { CARD_TAG, EDITOR_TAG } from './card-tags';
 import { deepEqual } from './deep-equal';
 import { localize } from './localize/localize';
-import { DefaultConfig, DefaultItem, PresetList, PresetObject } from './presets';
+import { DefaultConfig, DefaultItem, PresetList, PresetObject, StubConfig } from './presets';
 import { styles } from './styles';
 import type { ArrowStates, BarSettings, EntitySettings, PDCConfig } from './types';
 import {
   type ActionConfigParams,
   type ActionHandlerEvent,
   formatNumber,
+  getEntitySuggestion,
   type HomeAssistant,
   handleAction,
   hasAction,
@@ -32,7 +33,7 @@ console.info(
   `font-weight: 500; color: #f6aa1c; background: #220901;`,
 );
 
-registerCustomCard(CARD_TAG, 'Power Distribution Card', localize('common.description'));
+registerCustomCard(CARD_TAG, 'Power Distribution Card', localize('common.description'), getEntitySuggestion);
 
 @customElement(CARD_TAG)
 export class PowerDistributionCard extends LitElement {
@@ -49,17 +50,7 @@ export class PowerDistributionCard extends LitElement {
    * Returns a mock config for preview in the card picker
    */
   public static getStubConfig(): Record<string, unknown> {
-    return {
-      title: 'Title',
-      entities: [],
-      center: {
-        type: 'bars',
-        bars: [
-          { preset: 'autarky', name: localize('editor.settings.autarky') },
-          { preset: 'ratio', name: localize('editor.settings.ratio') },
-        ],
-      },
-    };
+    return StubConfig();
   }
 
   /**
