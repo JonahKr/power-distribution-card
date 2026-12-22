@@ -163,7 +163,7 @@ export class PowerDistributionCardEditor extends LitElement {
   private _renderBarEditor() {
     return staticHtml`<${unsafeStatic(BAR_EDITOR_TAG)}
       .hass=${this.hass}
-      .bars=${this._config.center.bars ?? []}
+      .bars=${this._config.center?.bars ?? []}
       @bars-changed=${this._barsChanged}
     ></${unsafeStatic(BAR_EDITOR_TAG)}>`;
   }

@@ -61,6 +61,11 @@ export class BarEditor extends LitElement {
 
   @state() private _selected = 0;
 
+  protected willUpdate(): void {
+    // The bars can also change from outside, e.g. in the yaml editor
+    this._selected = Math.max(0, Math.min(this._selected, this.bars.length - 1));
+  }
+
   protected render() {
     if (!this.hass) return nothing;
 
@@ -148,7 +153,7 @@ export class BarEditor extends LitElement {
 
   private _delete(): void {
     const bars = this.bars.filter((_bar, i) => i !== this._selected);
-    this._update(bars, Math.max(0, Math.min(this._selected, bars.length - 1)));
+    this._update(bars);
   }
 
   static get styles(): CSSResultGroup {

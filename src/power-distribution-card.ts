@@ -94,7 +94,11 @@ export class PowerDistributionCard extends LitElement {
 
   // Waits for the next frame, as the narrow layout changes the height of the observed card
   private _resizeObserver = new ResizeObserver(() =>
-    requestAnimationFrame(() => this.toggleAttribute('narrow', this.offsetWidth < 400)),
+    requestAnimationFrame(() => {
+      const width = this.offsetWidth;
+      // 0 while the card is hidden or removed
+      if (width) this.toggleAttribute('narrow', width < 400);
+    }),
   );
 
   public connectedCallback(): void {
@@ -145,7 +149,9 @@ export class PowerDistributionCard extends LitElement {
    * This is the main rendering function for this card
    * @returns html for the power-distribution-card
    */
-  protected render(): TemplateResult {
+  protected render(): TemplateResult | typeof nothing {
+    if (!this.hass || !this._config) return nothing;
+
     const left_panel: TemplateResult[] = [];
     const right_panel: TemplateResult[] = [];
 
@@ -386,7 +392,7 @@ export class PowerDistributionCard extends LitElement {
     if (type !== 'card' || !card) {
       this._cardConfig = undefined;
       this._card = undefined;
-    } else if (!this._card || !deepEqual(this._cardConfig, card)) {
+    } else if (!deepEqual(this._cardConfig, card)) {
       this._cardConfig = card;
       this._loadCenterCard(card);
     }
@@ -398,7 +404,7 @@ export class PowerDistributionCard extends LitElement {
     if (this._cardConfig !== config) return;
 
     const card = helpers.createCardElement(config);
-    card.hass = this.hass;
+    if (this.hass) card.hass = this.hass;
     card.addEventListener(
       'll-rebuild',
       (ev) => {
