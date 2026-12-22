@@ -88,36 +88,6 @@ export interface BarSettings {
 
 export type ArrowStates = 'right' | 'left' | 'none';
 
-export interface Target extends EventTarget {
-  checked?: boolean;
-  configValue?: string;
-  i?: number;
-  value?: string | EntitySettings[] | BarSettings[] | { bigger: string; equal: string; smaller: string };
-}
-
-export interface CustomValueEvent<T> extends Event {
-  target: Target;
-  // currentTarget?: {
-  //   i?: number;
-  //   value?: string;
-  // };
-  detail?: {
-    value?: T;
-  };
-}
-
-export interface EditorTarget extends EventTarget {
-  value?: string;
-  index?: number;
-  checked?: boolean;
-  configValue?: string;
-  type?: HTMLInputElement['type'];
-  config?: ActionConfig;
-}
-
-export interface HTMLElementValue extends HTMLElement {
-  value: string;
-}
 export interface CardHelpers {
   createCardElement: (config: LovelaceCardConfig) => LovelaceCard;
 }

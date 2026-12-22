@@ -4,17 +4,18 @@ import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { ITEMS_EDITOR_TAG } from '../card-tags';
 import { localize } from '../localize/localize';
-import { DefaultItem, PresetList, PresetObject } from '../presets';
-import type { EditorTarget, EntitySettings, HTMLElementValue } from '../types';
+import { DefaultItem, PresetList, PresetObject, type PresetType } from '../presets';
+import type { EntitySettings } from '../types';
 
 import { fireCustomEvent, type HomeAssistant } from '../utils';
 
+/** Lists the items of the card. Fires `entities-changed` with the new list and `edit-item` with an index. */
 export class ItemsEditor extends LitElement {
-  @property({ attribute: false }) entities?: EntitySettings[];
+  @property({ attribute: false }) entities: EntitySettings[] = [];
 
   @property({ attribute: false }) hass?: HomeAssistant;
 
-  @state() private _selectedPreset: string = PresetList[0];
+  @state() private _selectedPreset: PresetType = PresetList[0];
 
   private _entityKeys = new WeakMap<EntitySettings, string>();
 
@@ -27,12 +28,8 @@ export class ItemsEditor extends LitElement {
     return key;
   }
 
-  public disconnectedCallback() {
-    super.disconnectedCallback();
-  }
-
   protected render() {
-    if (!this.entities || !this.hass) {
+    if (!this.hass) {
       return nothing;
     }
 
@@ -52,26 +49,22 @@ export class ItemsEditor extends LitElement {
                   allow-custom-entity
                   hideClearIcon
                   .hass=${this.hass}
-                  .configValue=${'entity'}
                   .value=${entityConf.entity}
-                  .index=${index}
-                  @value-changed=${this._valueChanged}
+                  @value-changed=${(ev: CustomEvent) => this._entityChanged(ev, index)}
                 ></ha-entity-picker>
 
                 <ha-icon-button
                   .label=${localize('editor.actions.remove')}
                   .path=${mdiClose}
                   class="remove-icon"
-                  .index=${index}
-                  @click=${this._removeRow}
+                  @click=${() => this._removeRow(index)}
                 ></ha-icon-button>
 
                 <ha-icon-button
                   .label=${localize('editor.actions.edit')}
                   .path=${mdiPencil}
                   class="edit-icon"
-                  .index=${index}
-                  @click="${this._editRow}"
+                  @click=${() => fireCustomEvent<number>(this, 'edit-item', index)}
                 ></ha-icon-button>
               </div>
             `,
@@ -79,92 +72,65 @@ export class ItemsEditor extends LitElement {
         </div>
       </ha-sortable>
 
-      
-      <div class="add-item row">
+      <div class="add-item">
         <ha-select
           label="${localize('editor.settings.preset')}"
           class="add-preset"
           .value=${this._selectedPreset}
           .options=${PresetList.map((val) => ({ value: val, label: val }))}
-          @selected=${(ev: CustomEvent<{ value: string }>) => {
+          @selected=${(ev: CustomEvent<{ value: PresetType }>) => {
             this._selectedPreset = ev.detail.value;
           }}
         ></ha-select>
 
-        <ha-entity-picker .hass=${this.hass} name="entity" class="add-entity"></ha-entity-picker>
+        <ha-entity-picker
+          .hass=${this.hass}
+          name="entity"
+          class="add-entity"
+        ></ha-entity-picker>
 
         <ha-icon-button
           .label=${localize('editor.actions.add')}
           .path=${mdiPlusCircleOutline}
           class="add-icon"
-          @click="${this._addRow}"
+          @click=${this._addRow}
         ></ha-icon-button>
       </div>
     `;
   }
 
-  private _valueChanged(ev: CustomEvent): void {
-    if (!this.entities || !this.hass) {
-      return;
-    }
-    const value = ev.detail.value;
-    const index = (ev.target as EditorTarget).index;
-    if (index === undefined) return;
-    const newConfigEntities = this.entities.concat();
-
-    newConfigEntities[index] = {
-      ...newConfigEntities[index],
-      entity: value || '',
-    };
-
-    fireCustomEvent<EntitySettings[]>(this, 'config-changed', newConfigEntities);
+  private _update(entities: EntitySettings[]): void {
+    fireCustomEvent<EntitySettings[]>(this, 'entities-changed', entities);
   }
 
-  private _removeRow(ev: Event): void {
+  private _entityChanged(ev: CustomEvent<{ value?: string }>, index: number): void {
     ev.stopPropagation();
-    const index = (ev.currentTarget as EditorTarget).index;
-    if (index !== undefined && this.entities) {
-      const entities = this.entities.concat();
-      entities.splice(index, 1);
-      fireCustomEvent<EntitySettings[]>(this, 'config-changed', entities);
-    }
+    const entity = ev.detail.value || '';
+    this._update(this.entities.map((item, i) => (i === index ? { ...item, entity } : item)));
   }
 
-  private _editRow(ev: Event): void {
-    ev.stopPropagation();
-
-    const index = (ev.target as EditorTarget).index;
-    if (index !== undefined) {
-      fireCustomEvent<number>(this, 'edit-item', index);
-    }
+  private _removeRow(index: number): void {
+    this._update(this.entities.filter((_item, i) => i !== index));
   }
 
-  private _addRow(ev: Event): void {
-    ev.stopPropagation();
-    if (!this.entities || !this.hass) {
-      return;
-    }
-
+  private _addRow(): void {
     const preset = this._selectedPreset || 'placeholder';
-    const entity_id = this.renderRoot.querySelector<HTMLElementValue>('.add-entity')?.value;
+    const entity = this.renderRoot.querySelector<HTMLElement & { value?: string }>('.add-entity')?.value;
 
-    const item = Object.assign({}, DefaultItem, PresetObject[preset], {
-      entity: entity_id,
-      preset: entity_id === '' ? 'placeholder' : preset,
-    });
-
-    fireCustomEvent<EntitySettings[]>(this, 'config-changed', [...this.entities, item]);
+    this._update([
+      ...this.entities,
+      { ...DefaultItem, ...PresetObject[preset], entity, preset: entity === '' ? 'placeholder' : preset },
+    ]);
   }
 
   private _rowMoved(ev: CustomEvent<{ oldIndex: number; newIndex: number }>): void {
     ev.stopPropagation();
     const { oldIndex, newIndex } = ev.detail;
-    if (oldIndex === newIndex || !this.entities) return;
+    if (oldIndex === newIndex) return;
 
-    const newEntities = this.entities.concat();
-    newEntities.splice(newIndex, 0, newEntities.splice(oldIndex, 1)[0]);
-
-    fireCustomEvent<EntitySettings[]>(this, 'config-changed', newEntities);
+    const entities = [...this.entities];
+    entities.splice(newIndex, 0, ...entities.splice(oldIndex, 1));
+    this._update(entities);
   }
 
   static get styles(): CSSResult {
@@ -174,15 +140,9 @@ export class ItemsEditor extends LitElement {
         display: flex;
         align-items: center;
       }
-      .entity {
-        display: flex;
-        align-items: center;
-      }
       .entity .handle {
-        padding-right: 8px;
         cursor: move;
         padding-inline-end: 8px;
-        padding-inline-start: initial;
         direction: var(--direction);
       }
       .entity .handle > * {
