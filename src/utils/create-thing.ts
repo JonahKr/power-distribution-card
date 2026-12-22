@@ -1,5 +1,5 @@
-import { fireEvent } from './hass-types/fire_event';
-import type { LovelaceCard, LovelaceCardConfig } from './hass-types/lovelace';
+import { fireEvent } from './ha/fire_event';
+import type { LovelaceCard, LovelaceCardConfig } from './ha/lovelace';
 
 const TIMEOUT = 2000;
 

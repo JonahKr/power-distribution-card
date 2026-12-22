@@ -21,15 +21,6 @@ export default defineConfig(({ mode }) => {
         output: {
           codeSplitting: false,
         },
-        onwarn(warning, warn) {
-          if (
-            warning.code === 'CIRCULAR_DEPENDENCY' &&
-            warning.ids?.some((id) => id.includes('node_modules/@formatjs/'))
-          ) {
-            return;
-          }
-          warn(warning);
-        },
       },
     },
     preview: {

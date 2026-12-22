@@ -1,11 +1,4 @@
-import { shouldPolyfill } from '@formatjs/intl-numberformat/should-polyfill.js';
 import { type FrontendLocaleData, NumberFormat } from './homeassistant';
-
-export async function applyPolyfills(): Promise<void> {
-  if (shouldPolyfill()) {
-    await import('@formatjs/intl-numberformat/polyfill-force.js');
-  }
-}
 
 export const numberFormatToLocale = (localeOptions: FrontendLocaleData): string | string[] | undefined => {
   switch (localeOptions.number_format) {

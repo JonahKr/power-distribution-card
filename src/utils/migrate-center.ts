@@ -1,5 +1,5 @@
 import type { BarSettings, PDCConfig } from '../types';
-import type { LovelaceCardConfig } from './hass-types/lovelace';
+import type { LovelaceCardConfig } from './ha/lovelace';
 
 type Center = PDCConfig['center'];
 

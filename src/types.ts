@@ -1,7 +1,7 @@
 import type { PresetType } from './presets';
 import type { ActionConfig, LovelaceCard, LovelaceCardConfig } from './utils';
 import type { ColorConfig } from './utils/color-rules';
-import type { NavigateOptions } from './utils/hass-types/navigate';
+import type { NavigateOptions } from './utils/ha/navigate';
 
 declare global {
   interface HASSDomEvents {

@@ -29,7 +29,7 @@
   },
   "overrides": [
     {
-      "includes": ["src/utils/hass-types/**", "src/editor/ha-form.ts", "src/deep-equal.ts"],
+      "includes": ["src/utils/ha/**", "src/editor/ha-form.ts", "src/deep-equal.ts"],
       "linter": {
         "rules": {
           "complexity": { "noBannedTypes": "off" },

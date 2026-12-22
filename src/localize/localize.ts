@@ -4,36 +4,24 @@ import * as en from './languages/en.json';
 import * as sk from './languages/sk.json';
 
 const languages = {
-  en: en,
-  de: de,
-  sk: sk,
+  en,
+  de,
+  sk,
 };
+
+const lookup = (language, key: string): string => key.split('.').reduce((o, i) => o?.[i], language);
 
 /**
  * Translating Strings to different languages.
  * Thanks to custom-cards/spotify-card
- * @param string The Section-Key Pair
- * @param search String which should be replaced
- * @param replace String to replace with
+ * @param key The Section-Key Pair
  */
-export function localize(string: string, capitalized = false, search = '', replace = ''): string {
+export function localize(key: string, capitalized = false): string {
   const lang = (localStorage.getItem('selectedLanguage') || navigator.language.split('-')[0] || 'en')
     .replace(/['"]+/g, '')
     .replace('-', '_');
 
-  let translated: string;
-  try {
-    translated = string.split('.').reduce((o, i) => o[i], languages[lang]);
-  } catch {
-    translated = string.split('.').reduce((o, i) => o[i], languages.en) as unknown as string;
-  }
-
-  if (translated === undefined)
-    translated = string.split('.').reduce((o, i) => o[i], languages.en) as unknown as string;
-
-  if (search !== '' && replace !== '') {
-    translated = translated.replace(search, replace);
-  }
+  const translated = lookup(languages[lang], key) ?? lookup(languages.en, key);
   return capitalized ? capitalizeFirstLetter(translated) : translated;
 }
 
