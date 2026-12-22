@@ -148,7 +148,7 @@ export class PowerDistributionCard extends LitElement {
     this._inferEntityUnits();
 
     // Applying the same to bars
-    if (_config.center.type == 'bars' && _config.center.bars) {
+    if (_config.center.type === 'bars' && _config.center.bars) {
       const bars = _config.center.bars.map((item) => {
         if (item.unit_of_measurement) return item;
 
@@ -233,7 +233,7 @@ export class PowerDistributionCard extends LitElement {
   private _val(item: EntitySettings | BarSettings): number {
     let modifier = item.invert_value ? -1 : 1;
     //Proper K Scaling e.g. 1kW = 1000W
-    if (item.unit_of_measurement?.charAt(0) == 'k') modifier *= 1000;
+    if (item.unit_of_measurement?.charAt(0) === 'k') modifier *= 1000;
     // If an entity exists, check if the attribute setting is entered -> value from attribute else value from entity
     let num = this._state(item as EntitySettings) as number;
     //Applying Threshold
@@ -281,7 +281,7 @@ export class PowerDistributionCard extends LitElement {
 
       const _item = this._render_item(value, item, index);
       //Sorting the Items to either side
-      if (index % 2 == 0) left_panel.push(_item);
+      if (index % 2 === 0) left_panel.push(_item);
       else right_panel.push(_item);
     });
 
@@ -346,14 +346,14 @@ export class PowerDistributionCard extends LitElement {
     //Unit-Of-Display and Unit_of_measurement
     let unit_of_display = item.unit_of_display || 'W';
     const uod_split = unit_of_display.charAt(0);
-    if (uod_split[0] == 'k') {
+    if (uod_split[0] === 'k') {
       math_value /= 1000;
-    } else if (item.unit_of_display == 'adaptive') {
+    } else if (item.unit_of_display === 'adaptive') {
       //Using the uom suffix enables to adapt the initial unit to the automatic scaling naming
       let uom_suffix = 'W';
       if (item.unit_of_measurement) {
         uom_suffix =
-          item.unit_of_measurement[0] == 'k' ? item.unit_of_measurement.substring(1) : item.unit_of_measurement;
+          item.unit_of_measurement[0] === 'k' ? item.unit_of_measurement.substring(1) : item.unit_of_measurement;
       }
       if (Math.abs(math_value) > 999) {
         math_value /= 1000;
@@ -495,9 +495,9 @@ export class PowerDistributionCard extends LitElement {
             !item.hide_arrows
               ? this._render_arrow(
                   //This takes the side the item is on (index even = left) into account for the arrows
-                  value == 0 || NanFlag
+                  value === 0 || NanFlag
                     ? 'none'
-                    : index % 2 == 0
+                    : index % 2 === 0
                       ? state > 0
                         ? 'right'
                         : 'left'
@@ -537,14 +537,14 @@ export class PowerDistributionCard extends LitElement {
    */
   private _render_arrow(direction: ArrowStates, color?: string): TemplateResult {
     const a = this._config.animation;
-    if (direction == 'none') {
+    if (direction === 'none') {
       return html` <div class="blank" style="${color ? `background-color:${color};` : ''}"></div> `;
     } else {
       return html`
         <div class="arrow-container ${direction}">
           <div class="arrow ${a} " style="border-left-color: ${color};"></div>
-          <div class="arrow ${a} ${a == 'flash' ? 'delay-1' : ''}" style="border-left-color: ${color};"></div>
-          <div class="arrow ${a} ${a == 'flash' ? 'delay-2' : ''}" style="border-left-color: ${color};"></div>
+          <div class="arrow ${a} ${a === 'flash' ? 'delay-1' : ''}" style="border-left-color: ${color};"></div>
+          <div class="arrow ${a} ${a === 'flash' ? 'delay-2' : ''}" style="border-left-color: ${color};"></div>
           <div class="arrow ${a}" style="border-left-color: ${color};"></div>
         </div>
       `;
@@ -559,18 +559,18 @@ export class PowerDistributionCard extends LitElement {
    */
   private _render_bars(consumption: number, production: number): TemplateResult {
     const bars: TemplateResult[] = [];
-    if (!this._config.center.bars || this._config.center.bars.length == 0) return html``;
+    if (!this._config.center.bars || this._config.center.bars.length === 0) return html``;
     this._config.center.bars.forEach((element) => {
       let value = -1;
 
       switch (element.preset) {
         case 'autarky': //Autarky in Percent = Home Production(Solar, Battery)*100 / Home Consumption
           if (!element.entity)
-            value = consumption != 0 ? Math.min(Math.round((production * 100) / Math.abs(consumption)), 100) : 0;
+            value = consumption !== 0 ? Math.min(Math.round((production * 100) / Math.abs(consumption)), 100) : 0;
           break;
         case 'ratio': //Ratio in Percent = Home Consumption / Home Production(Solar, Battery)*100
           if (!element.entity)
-            value = production != 0 ? Math.min(Math.round((Math.abs(consumption) * 100) / production), 100) : 0;
+            value = production !== 0 ? Math.min(Math.round((Math.abs(consumption) * 100) / production), 100) : 0;
           break;
       }
       const rawValue = value < 0 ? parseInt(this._val(element).toFixed(0), 10) : value;

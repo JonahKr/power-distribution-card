@@ -47,7 +47,7 @@ export const handleAction = async (
   ) {
     forwardHaptic(node, 'warning');
 
-    let serviceName;
+    let serviceName: string | undefined;
     if (actionConfig.action === 'call-service' || actionConfig.action === 'perform-action') {
       const [domain, service] = (actionConfig.perform_action || actionConfig.service)!.split('.', 2);
       const serviceDomains = hass.services;

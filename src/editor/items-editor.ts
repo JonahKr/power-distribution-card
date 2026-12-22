@@ -121,7 +121,7 @@ export class ItemsEditor extends LitElement {
   private _removeRow(ev: Event): void {
     ev.stopPropagation();
     const index = (ev.currentTarget as EditorTarget).index;
-    if (index != undefined) {
+    if (index !== undefined) {
       const entities = this.entities!.concat();
       entities.splice(index, 1);
       fireCustomEvent<EntitySettings[]>(this, 'config-changed', entities);
@@ -132,7 +132,7 @@ export class ItemsEditor extends LitElement {
     ev.stopPropagation();
 
     const index = (ev.target as EditorTarget).index;
-    if (index != undefined) {
+    if (index !== undefined) {
       fireCustomEvent<number>(this, 'edit-item', index);
     }
   }
@@ -148,7 +148,7 @@ export class ItemsEditor extends LitElement {
 
     const item = Object.assign({}, DefaultItem, PresetObject[preset], {
       entity: entity_id,
-      preset: entity_id == '' ? 'placeholder' : preset,
+      preset: entity_id === '' ? 'placeholder' : preset,
     });
 
     fireCustomEvent<EntitySettings[]>(this, 'config-changed', [...this.entities, item]);

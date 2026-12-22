@@ -126,7 +126,7 @@ export class PowerDistributionCardEditor extends LitElement {
         let value: any = detail;
 
         // Specific Case
-        if (target.configValue == 'center.type') {
+        if (target.configValue === 'center.type') {
           value = detail.value;
         }
 
@@ -173,7 +173,7 @@ export class PowerDistributionCardEditor extends LitElement {
           .options=${center.map((val) => ({ value: val, label: val }))}
         ></ha-select>
         ${
-          this._config?.center?.type != 'none'
+          this._config?.center?.type !== 'none'
             ? html`<ha-icon-button
               class="edit-icon"
               .value=${this._config?.center?.type}
@@ -197,7 +197,7 @@ export class PowerDistributionCardEditor extends LitElement {
 
   protected _renderItemEditor() {
     const index = this._activeEditor.index;
-    if (index == undefined) {
+    if (index === undefined) {
       return nothing;
     }
 
@@ -228,7 +228,7 @@ export class PowerDistributionCardEditor extends LitElement {
       return;
     }
     const index = this._activeEditor.index;
-    if (index != undefined) {
+    if (index !== undefined) {
       const entities = [...this._config.entities];
       entities[index] = ev.detail;
       fireEvent(this, 'config-changed', { config: { ...this._config, entities: entities } });

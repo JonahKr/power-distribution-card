@@ -157,7 +157,7 @@ export class ItemEditor extends LitElement {
 
   protected render() {
     // If its a placeholder, don't render anything
-    if (!this.hass || !this.config || this.config.preset == 'placeholder') {
+    if (!this.hass || !this.config || this.config.preset === 'placeholder') {
       return nothing;
     }
 

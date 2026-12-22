@@ -14,7 +14,7 @@ export const turnOnOffEntity = (hass: HomeAssistant, entityId: string, turnOn = 
   const stateDomain = computeDomain(entityId);
   const serviceDomain = stateDomain === 'group' ? 'homeassistant' : stateDomain;
 
-  let service;
+  let service: string;
   switch (stateDomain) {
     case 'lock':
       service = turnOn ? 'unlock' : 'lock';
