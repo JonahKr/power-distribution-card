@@ -1,12 +1,18 @@
 import { LitElement, html, css, CSSResult, nothing } from 'lit';
 import { property } from 'lit/decorators.js';
-import { ITEM_EDITOR_TAG } from '../card-tags';
+import { mdiArrowRight, mdiPaletteOutline } from '@mdi/js';
+import { COLOR_RULES_EDITOR_TAG, ITEM_EDITOR_TAG } from '../card-tags';
+import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 
 import { EntitySettings } from '../types';
 import { localize } from '../localize/localize';
 import { PresetList } from '../presets';
 import { HaFormCondition, HaFormSchema } from './ha-form';
-import { fireEvent, HomeAssistant } from '../utils';
+import { fireCustomEvent, fireEvent, HomeAssistant } from '../utils';
+import { type ColorRule, isLegacyColorConfig, normalizeExact, roundForCompare, toRules } from '../utils/color-rules';
+import './color-rules-editor';
+
+type ColorKey = 'icon_color' | 'arrow_color';
 
 // Conditional fields (HA 2026.8+). Older versions ignore `visible` and show every field.
 const HAS_ENTITY: HaFormCondition = { field: "entity", operator: "exists" };
@@ -66,8 +72,8 @@ const BASE_SCHEMA: HaFormSchema[] = [
     title: localize('editor.settings.secondary_info', true),
     icon: "mdi:attachment-plus",
     schema: [
-      { name: "secondary_info_entity",
-        selector: { entity: { domain: "sensor"} } },
+      // Any domain, e.g. a binary_sensor to color by
+      { name: "secondary_info_entity", selector: { entity: {} } },
       { name: "secondary_info_attribute", selector: { attribute: {}}, context: { filter_entity: "secondary_info_entity" }, visible: HAS_SECONDARY_ENTITY },
       // Decimals only apply to the entity state, not to an attribute value
       { name: "secondary_info_decimals", selector: { number: { step: 1 } },
@@ -97,28 +103,6 @@ const BASE_SCHEMA: HaFormSchema[] = [
         ]
       }
     ]
-  },
-  {
-    name: "Color Settings",
-    type: "expandable",
-    flatten: true,
-    title: localize('editor.settings.color_settings', true),
-    icon: "mdi:palette",
-    schema: [
-      { name: "color_threshold", selector: { number: { } } },
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "icon_color_bigger", selector: { ui_color: {} } },
-          { name: "arrow_color_bigger", selector: { ui_color: {} } },
-          { name: "icon_color_equal", selector: { ui_color: {} } },
-          { name: "arrow_color_equal", selector: { ui_color: {} } },
-          { name: "icon_color_smaller", selector: { ui_color: {} } },
-          { name: "arrow_color_smaller", selector: { ui_color: {} } },
-        ]
-      }
-    ]
   }
 ];
 
@@ -134,19 +118,6 @@ export class ItemEditor extends LitElement {
   @property({ attribute: false }) config?: EntitySettings;
 
   @property({ attribute: false }) hass?: HomeAssistant;
-
-  private get _flatConfig() {
-    const c = this.config!;
-    return {
-      ...c,
-      icon_color_bigger: c.icon_color?.bigger,
-      icon_color_equal: c.icon_color?.equal,
-      icon_color_smaller: c.icon_color?.smaller,
-      arrow_color_bigger: c.arrow_color?.bigger,
-      arrow_color_equal: c.arrow_color?.equal,
-      arrow_color_smaller: c.arrow_color?.smaller,
-    };
-  }
 
   private get _schema(): HaFormSchema[] {
     const preset = this.config?.preset;
@@ -187,11 +158,105 @@ export class ItemEditor extends LitElement {
     return html`
       <ha-form
         .hass=${this.hass}
-        .data=${this._flatConfig}
+        .data=${this.config}
         .schema=${this._schema}
         .computeLabel=${this._computeLabel}
         @value-changed=${this._formValueChanged}
       ></ha-form>
+      ${this._renderColorSettings()}
+    `;
+  }
+
+  private _usesSecondaryInfo(config: EntitySettings, key: ColorKey): boolean {
+    return !!config[`secondary_info_${key}`] && !!config.secondary_info_entity;
+  }
+
+  /**
+   * Unit and values the colors compare against, mirroring the card: the raw secondary info or the main value in the
+   * base unit (k prefix removed, kW values scaled to W), invert_value, threshold and invert_arrow applied.
+   */
+  private _colorValues(
+    config: EntitySettings,
+    key: ColorKey,
+  ): { unit: string; compared?: number | string; shown?: number } {
+    if (this._usesSecondaryInfo(config, key)) {
+      const stateObj = this.hass?.states[config.secondary_info_entity || ''];
+      const attribute = config.secondary_info_attribute;
+      return {
+        unit: (!attribute && stateObj?.attributes.unit_of_measurement) || '',
+        compared: normalizeExact(attribute ? stateObj?.attributes[attribute] : stateObj?.state),
+      };
+    }
+
+    const stateObj = config.entity ? this.hass?.states[config.entity] : undefined;
+    const uom = String(config.unit_of_measurement || stateObj?.attributes.unit_of_measurement || 'W');
+    const unit = uom.charAt(0) === 'k' ? uom.substring(1) : uom;
+    if (!stateObj) return { unit };
+
+    let num = Number(config.attribute ? stateObj.attributes[config.attribute] : stateObj.state);
+    if (Number.isNaN(num)) return { unit };
+    if (config.threshold && Math.abs(num) < config.threshold) num = 0;
+    num *= (config.invert_value ? -1 : 1) * (uom.charAt(0) === 'k' ? 1000 : 1);
+
+    const compared = roundForCompare(config.invert_arrow ? -num : num);
+    // The card shows absolute values by default for items with a preset
+    const shown = roundForCompare((config.display_abs ?? !!config.preset) ? Math.abs(num) : num);
+    return { unit, compared, shown };
+  }
+
+  /** Rules for the editor; legacy configs are converted (for the main value, their threshold is in the unit of display). */
+  private _rulesFor(config: EntitySettings, key: ColorKey): ColorRule[] {
+    const kilo = config.unit_of_display?.charAt(0) === 'k' && !this._usesSecondaryInfo(config, key);
+    return toRules(config[key], roundForCompare((config.color_threshold || 0) * (kilo ? 1000 : 1)));
+  }
+
+  /**
+   * Color settings live outside of ha-form, as ha-form has no inline editor for lists of color rules.
+   * Legacy `{ bigger, equal, smaller }` configs are shown as rules and only rewritten once edited.
+   */
+  private _renderColorSettings() {
+    const config = this.config;
+    if (!config) return nothing;
+
+    const colorEditor = (key: ColorKey, iconPath: string, copyRules?: ColorRule[]) => {
+      const { unit, compared, shown } = this._colorValues(config, key);
+      return staticHtml`
+        <${unsafeStatic(COLOR_RULES_EDITOR_TAG)}
+          class="color-rules"
+          .hass=${this.hass}
+          .header=${localize(`editor.settings.${key}`)}
+          .iconPath=${iconPath}
+          .rules=${this._rulesFor(config, key)}
+          .unit=${unit}
+          .currentValue=${compared}
+          .shownValue=${shown}
+          .legacy=${isLegacyColorConfig(config[key])}
+          .copyRules=${copyRules}
+          @rules-changed=${(ev: CustomEvent<ColorRule[] | undefined>) => this._colorChanged(key, ev.detail)}
+        >${
+          // Shown once there is a secondary info
+          config.secondary_info_entity
+            ? html`<ha-form
+              .hass=${this.hass}
+              .data=${config}
+              .schema=${[{ name: `secondary_info_${key}`, type: 'boolean' }]}
+              .computeLabel=${({ name }: HaFormSchema) => localize(`editor.settings.${name}`)}
+              @value-changed=${this._formValueChanged}
+            ></ha-form>`
+            : nothing
+        }</${unsafeStatic(COLOR_RULES_EDITOR_TAG)}>`;
+    };
+
+    return html`
+      ${colorEditor('icon_color', mdiPaletteOutline)}
+      ${colorEditor(
+        'arrow_color',
+        mdiArrowRight,
+        // The same rules only make sense for the same value
+        this._usesSecondaryInfo(config, 'icon_color') === this._usesSecondaryInfo(config, 'arrow_color')
+          ? this._rulesFor(config, 'icon_color')
+          : undefined,
+      )}
     `;
   }
 
@@ -199,24 +264,26 @@ export class ItemEditor extends LitElement {
     ev.stopPropagation();
     if (!this.config || !this.hass) return;
 
-    const {
-      icon_color_bigger, icon_color_equal, icon_color_smaller,
-      arrow_color_bigger, arrow_color_equal, arrow_color_smaller,
-      ...rest
-    } = ev.detail.value;
+    fireEvent<any>(this, 'config-changed', ev.detail.value);
+  }
 
-    const icon_color = (icon_color_bigger || icon_color_equal || icon_color_smaller)
-      ? { bigger: icon_color_bigger || undefined, equal: icon_color_equal || undefined, smaller: icon_color_smaller || undefined }
-      : undefined;
-    const arrow_color = (arrow_color_bigger || arrow_color_equal || arrow_color_smaller)
-      ? { bigger: arrow_color_bigger || undefined, equal: arrow_color_equal || undefined, smaller: arrow_color_smaller || undefined }
-      : undefined;
+  private _colorChanged(key: ColorKey, rules: ColorRule[] | undefined): void {
+    if (!this.config || !this.hass) return;
 
-    fireEvent<any>(this, 'config-changed', { ...rest, icon_color, arrow_color });
+    const config: EntitySettings = { ...this.config, [key]: rules };
+    if (!rules) delete config[key];
+    // color_threshold is only read by the legacy format
+    if (!isLegacyColorConfig(config.icon_color) && !isLegacyColorConfig(config.arrow_color)) {
+      delete config.color_threshold;
+    }
+    fireCustomEvent<EntitySettings>(this, 'config-changed', config);
   }
 
   static get styles(): CSSResult {
     return css`
+      .color-rules {
+        margin-top: 24px;
+      }
       .checkbox {
         display: flex;
         align-items: center;

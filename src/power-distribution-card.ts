@@ -17,6 +17,7 @@ import './editor/editor';
 import { ActionHandlerEvent, handleAction, hasAction, HomeAssistant, LovelaceCard, LovelaceCardConfig, LovelaceGridOptions, registerCustomCard, formatNumber } from './utils';
 import { CARD_TAG, EDITOR_TAG } from './card-tags';
 import { computeCssColor } from './utils/compute-color';
+import { ColorConfig, isLegacyColorConfig, resolveColor, roundForCompare, toRules } from './utils/color-rules';
 import { debounce } from './utils/debounce';
 import { deepEqual } from './deep-equal';
 
@@ -119,18 +120,25 @@ export class PowerDistributionCard extends LitElement {
     });
 
     this._config = _config;
+    // setConfig runs again after every change in the editor, after firstUpdated
+    if (this.hass) this._inferEntityUnits();
+  }
+
+  /**
+   * unit-of-measurement Auto Configuration from hass element
+   */
+  private _inferEntityUnits(): void {
+    this._config.entities = this._config.entities.map((item) => {
+      if (!item.entity || item.unit_of_measurement) return item;
+      const hass_uom = this._state({ entity: item.entity, attribute: 'unit_of_measurement' }) as string;
+      return { ...item, unit_of_measurement: hass_uom || 'W' };
+    });
   }
 
   public firstUpdated(): void {
     const _config = this._config;
 
-    //unit-of-measurement Auto Configuration from hass element
-    _config.entities.forEach((item, index) => {
-      if (item.entity && !item.unit_of_measurement) {
-        const hass_uom = this._state({ entity: item.entity, attribute: 'unit_of_measurement' }) as string;
-        this._config.entities[index].unit_of_measurement = hass_uom || 'W';
-      }
-    });
+    this._inferEntityUnits();
 
     // Applying the same to bars
     if (_config.center.type == 'bars' && _config.center.bars) {
@@ -439,23 +447,14 @@ export class PowerDistributionCard extends LitElement {
     }
 
     // COLOR CHANGE
-    const ct = item.color_threshold || 0;
-    // Icon color dependant on state
-    let icon_color: string | undefined;
-    if (item.icon_color) {
-      if (state > ct) icon_color = item.icon_color.bigger;
-      if (state < ct) icon_color = item.icon_color.smaller;
-      if (state == ct) icon_color = item.icon_color.equal;
-      if (icon_color) icon_color = computeCssColor(icon_color);
-    }
-    // Arrow color
-    let arrow_color: string | undefined;
-    if (item.arrow_color) {
-      if (state > ct) arrow_color = item.arrow_color.bigger;
-      if (state < ct) arrow_color = item.arrow_color.smaller;
-      if (state == ct) arrow_color = item.arrow_color.equal;
-      if (arrow_color) arrow_color = computeCssColor(arrow_color);
-    }
+    // New format: base unit (e.g. W), independent of unit_of_display. Legacy format: unchanged behaviour.
+    const color_value = roundForCompare(item.invert_arrow ? value * -1 : value);
+    const colorFor = (key: 'icon_color' | 'arrow_color') =>
+      item[`secondary_info_${key}`] && item.secondary_info_entity
+        ? this._resolveColor(item, item[key], this._state({ entity: item.secondary_info_entity, attribute: item.secondary_info_attribute }))
+        : this._resolveColor(item, item[key], color_value, state);
+    const icon_color = colorFor('icon_color');
+    const arrow_color = colorFor('arrow_color');
 
     return html`
       <item
@@ -495,6 +494,23 @@ export class PowerDistributionCard extends LitElement {
         </value>
       </item>
     `;
+  }
+
+  /**
+   * Resolves a value dependent color config to a CSS color
+   * @param config Rule list or legacy `{ bigger, equal, smaller }` object
+   * @param value Signed value in the base unit or the raw secondary info (used by the rule list)
+   * @param legacyValue Signed value in the unit of display (used by the legacy format, compared to color_threshold)
+   */
+  private _resolveColor(
+    item: EntitySettings,
+    config: ColorConfig | undefined,
+    value: unknown,
+    legacyValue = value,
+  ): string | undefined {
+    const v = isLegacyColorConfig(config) ? legacyValue : value;
+    const color = resolveColor(toRules(config, item.color_threshold || 0), v);
+    return color && computeCssColor(color);
   }
 
   /**

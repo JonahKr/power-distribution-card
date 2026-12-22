@@ -39,6 +39,7 @@
       <h4><a href="#animation">Animation Options</a></h4>
       <h4><a href="#center">Center Panel</a></h4>
       <h4><a href="#entity">Advanced Configuration</a></h4>
+      <h4><a href="#colors">Value dependent colors</a></h4>
     </li>
     <li>
       <h3><a href="#faq">FAQs</a></h2>
@@ -333,9 +334,9 @@ There are alot of settings you can customize your sensors with:
 | Setting                    | type          | example                      | description  |
 | -------------------------- |:-------------:|:----------------------------:| :------------|
 | `attribute`                | string        | deferredWatts                | A Sensor can have multiple attributes. If one of them is your desired value to display, add it here. |
-| `arrow_color`              | object        | {smaller:'red'}              | You can Change the Color of the arrow dependant on the value. (Bigger, Equal and Smaller) |
+| `arrow_color`              | list          | [see below](#colors)         | Color of the arrow depending on the value. See [Value dependent colors](#colors). |
 | `calc_excluded`            | boolean       | true                         | If the Item should be excluded from ratio/autarky calculations. |
-| `color_threshold`          | number        | 0, -100, 420.69              | The value at which the coloring logic switches on. (default: 0) |
+| `color_threshold`          | number        | 0, -100, 420.69              | Only for the legacy `{bigger, equal, smaller}` color format: the value at which the coloring switches. (default: 0) |
 | `consumer`                 | boolean       | true                         | Marks this entity as a power consumer. Negative values contribute to the consumption total used by autarky/ratio bars. |
 | `decimals`                 | number        | 0, 2                         | The Number of Decimals shown. (default: 2) |
 | `display_abs`              | boolean       | true                         | Display values as absolute (non-negative) numbers. Defaults to `true` when a preset is used. |
@@ -343,14 +344,16 @@ There are alot of settings you can customize your sensors with:
 | `entity`                   | string        | sensor.e3dc_grid             | You can specify the entity_id here as well. |
 | `hide_arrows`              | bool          | true                         | Toggles the visibility of the *arrows*. |
 | `icon`                     | string        | mdi:dishwasher               | Why not change the displayed Icon to any [MDI](https://pictogrammers.com/library/mdi/) one? |
-| `icon_color`               | object        | {smaller:'red'}              | You can Change the Color of the icon dependant on the value. (Bigger, Equal and Smaller) |
+| `icon_color`               | list          | [see below](#colors)         | Color of the icon depending on the value. See [Value dependent colors](#colors). |
 | `invert_arrow`             | bool          | true                         | This will change the *arrows* direction to the opposite one. |
 | `invert_value`             | bool          | false                        | This will invert the value received from HASS. This affects calculations as well! |
 | `name`                     | string        | dishwasher                   | Feel free to change the displayed name of the element. |
 | `producer`                 | boolean       | true                         | Marks this entity as a power producer. Positive values contribute to the production total used by autarky/ratio bars. |
+| `secondary_info_arrow_color` | bool        | true                         | Colors the arrows by the value of the secondary info instead of the main value. The direction still follows the main value. See [Value dependent colors](#colors). |
 | `secondary_info_attribute` | string        | min_temp                     | Requires `secondary_info_entity`. Displays the attribute value instead of the sensor state. |
 | `secondary_info_decimals`  | number        | 1                            | Number of decimals for the secondary info value. |
 | `secondary_info_entity`    | string        | sensor.e3dc_grid             | entity_id of the secondary info sensor. |
+| `secondary_info_icon_color` | bool         | true                         | Colors the icon by the value of the secondary info instead of the main value. See [Value dependent colors](#colors). |
 | `secondary_info_replace_name` | bool       | true                         | This will replace the name of the item with the secondary info. |
 | `tap_action`               | Action Config | [Configuration](https://www.home-assistant.io/lovelace/actions/#configuration-variables) | Single tap action for item. |
 | `threshold`                | number        | 2                            | Ignoring all absolute values smaller than threshold. |
@@ -372,10 +375,101 @@ entities:
     entity: sensor.e3dc_battery
     preset: battery
     icon_color:
-      bigger: 'green'
-      equal: ''
-      smaller: 'red'
+      - color: red     # below 0
+      - from: 0
+        color: green   # 0 and above
 ```
+
+</div>
+<br/>
+
+<div id="colors">
+
+## Value dependent colors 🎨
+
+`icon_color` and `arrow_color` take a list of rules, just like the `segments` of Home Assistant's gauge card. The order of the rules doesn't matter.
+
+| Key      | type   | description |
+| -------- |:------:| :---------- |
+| `from`   | number | Start of a range (inclusive). The range ends where the next higher `from` starts. A rule **without** `from` colors everything below the lowest `from`. |
+| `equals` | number | Colors exactly this value. Wins over the ranges, e.g. for an idle value of `0`. |
+| `color`  | string | Any CSS color or Home Assistant color name like `red`, `amber` or `primary`. Without `color` the default color is used. |
+
+```yaml
+icon_color:
+  - color: red        # below -1000 W
+  - from: -1000
+    color: yellow     # -1000 W up to -500 W
+  - from: -500        # -500 W up to 100 W: default color
+  - from: 100
+    color: green      # 100 W up to 500 W
+  - from: 500
+    color: yellow
+  - from: 1000
+    color: red        # 1000 W and above
+  - equals: 0
+    color: grey       # exactly 0 W
+```
+
+Which value is compared:
+- Values are in the **base unit** of the sensor, e.g. **W**, also for `kW` sensors and regardless of `unit_of_display`. So `from: 1500` means 1.5 kW.
+- The value is **signed**: as for the arrows, consumers usually have negative values even though the card displays `700 W`. `invert_value` and `invert_arrow` are applied.
+- With `secondary_info_icon_color: true` or `secondary_info_arrow_color: true`, `icon_color` or `arrow_color` compares the **secondary info** instead, in its own unit. Text like `on` can be matched with `equals`, ranges only apply to numbers.
+
+For example, a house consumption:
+
+```yaml
+icon_color:
+  - color: red        # more than 700 W
+  - from: -700
+    color: yellow
+  - from: -500
+    color: lime
+  - from: -300
+    color: green      # 300 W or less
+```
+
+And an icon which shows if the heat pump is defrosting:
+
+```yaml
+secondary_info_entity: binary_sensor.heat_pump_defrost
+secondary_info_icon_color: true
+icon_color:
+  - equals: 'on'
+    color: blue
+  - equals: 'off'
+    color: green
+```
+
+`equals` compares the exact value, so combine it with the `threshold` option to snap tiny values to `0`.
+In the visual editor, the colors are under *Icon color* and *Arrow color*, which also show the current value.
+
+<details>
+<summary>Legacy format</summary>
+
+The old object format still works. It compares the value in the `unit_of_display` against `color_threshold` (default: 0):
+
+```yaml
+color_threshold: 0
+icon_color:
+  bigger: green
+  equal: grey
+  smaller: red
+```
+
+is the same as
+
+```yaml
+icon_color:
+  - color: red
+  - from: 0
+    color: green
+  - equals: 0
+    color: grey
+```
+
+The visual editor shows old configs in the new format, but only saves them in the new format once you change the colors.
+</details>
 
 </div>
 <br/>
