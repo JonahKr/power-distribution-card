@@ -1,4 +1,3 @@
-export { createThing } from './create-thing';
 export * from './custom-cards';
 export type { ActionConfig } from './ha/action';
 export * from './ha/action_handler';

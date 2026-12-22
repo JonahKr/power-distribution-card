@@ -1,18 +1,13 @@
-import { type CSSResultGroup, html, LitElement, type PropertyValues, type TemplateResult } from 'lit';
-
+import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { version } from '../package.json';
 import { actionHandler } from './action-handler';
-import { localize } from './localize/localize';
-import { DefaultConfig, DefaultItem, PresetList, PresetObject } from './presets';
-import { narrow_styles, styles } from './styles';
-import type { ArrowStates, BarSettings, EntitySettings, PDCConfig } from './types';
-import { createThing } from './utils';
-
-import './editor/editor';
-
 import { CARD_TAG, EDITOR_TAG } from './card-tags';
 import { deepEqual } from './deep-equal';
+import { localize } from './localize/localize';
+import { DefaultConfig, DefaultItem, PresetList, PresetObject } from './presets';
+import { styles } from './styles';
+import type { ArrowStates, BarSettings, EntitySettings, PDCConfig } from './types';
 import {
   type ActionConfigParams,
   type ActionHandlerEvent,
@@ -25,10 +20,11 @@ import {
   type LovelaceGridOptions,
   registerCustomCard,
 } from './utils';
-import { type ColorConfig, isLegacyColorConfig, resolveColor, roundForCompare, toRules } from './utils/color-rules';
+import { isLegacyColorConfig, resolveColor, roundForCompare, toRules } from './utils/color-rules';
 import { computeCssColor } from './utils/compute-color';
-import { debounce } from './utils/debounce';
+import { baseUnit, getState, getUnit, getValue, unitFactor } from './utils/entity-value';
 import { migrateCenter } from './utils/migrate-center';
+import './editor/editor';
 
 console.info(
   `%c POWER-DISTRIBUTION-CARD %c ${version} `,
@@ -40,12 +36,13 @@ registerCustomCard(CARD_TAG, 'Power Distribution Card', localize('common.descrip
 
 @customElement(CARD_TAG)
 export class PowerDistributionCard extends LitElement {
+  static styles = styles;
+
   /**
    * Function for creating the editor for the power-distribution-card
    */
-  public static async getConfigElement(): Promise<LitElement> {
-    await import('./editor/editor');
-    return document.createElement(EDITOR_TAG) as LitElement;
+  public static getConfigElement(): HTMLElement {
+    return document.createElement(EDITOR_TAG);
   }
 
   /**
@@ -95,155 +92,53 @@ export class PowerDistributionCard extends LitElement {
 
   private _cardConfig?: LovelaceCardConfig;
 
-  private _resizeObserver?: ResizeObserver;
-  @state() private _narrow = false;
+  // Waits for the next frame, as the narrow layout changes the height of the observed card
+  private _resizeObserver = new ResizeObserver(() =>
+    requestAnimationFrame(() => this.toggleAttribute('narrow', this.offsetWidth < 400)),
+  );
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this._resizeObserver.observe(this);
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._resizeObserver.disconnect();
+  }
 
   /**
    * Configuring all the passed Settings and Changing it to a more usefull Internal one.
    * @param config The Config Object configured via YAML
    */
   public async setConfig(config: PDCConfig): Promise<void> {
-    //The Addition of the last object is needed to override the entities array for the preset settings
-    const _config = Object.assign({}, DefaultConfig, config);
-
-    _config.center = migrateCenter(_config.center);
-
-    // Applying Defaults depending on preset
-    _config.entities = config.entities.map((item) => {
-      if (item.preset && PresetList.includes(item.preset)) {
-        return Object.assign({}, DefaultItem, PresetObject[item.preset], item);
-      } else {
-        return item;
-      }
-    });
-
-    this._config = _config;
-    // setConfig runs again after every change in the editor, after firstUpdated
-    if (this.hass) this._inferEntityUnits();
-  }
-
-  /**
-   * unit-of-measurement Auto Configuration from hass element
-   */
-  private _inferEntityUnits(): void {
-    this._config.entities = this._config.entities.map((item) => {
-      if (!item.entity || item.unit_of_measurement) return item;
-      const hass_uom = this._state({ entity: item.entity, attribute: 'unit_of_measurement' }) as string;
-      return { ...item, unit_of_measurement: hass_uom || 'W' };
-    });
-  }
-
-  public firstUpdated(): void {
-    const _config = this._config;
-
-    this._inferEntityUnits();
-
-    // Applying the same to bars
-    if (_config.center.type === 'bars' && _config.center.bars) {
-      const bars = _config.center.bars.map((item) => {
-        if (item.unit_of_measurement) return item;
-
-        let hass_uom = '%';
-        if (item.entity) {
-          hass_uom = this._state({ entity: item.entity, attribute: 'unit_of_measurement' }) as string;
-        }
-        return Object.assign({}, item, { unit_of_measurement: item.unit_of_measurement || hass_uom });
-      });
-
-      this._config.center = {
-        ...this._config.center,
-        bars: bars,
-      };
-    }
-
-    //Resize Observer
-    this._adjustWidth();
-    this._attachObserver();
+    this._config = {
+      ...DefaultConfig,
+      ...config,
+      center: migrateCenter(config.center ?? DefaultConfig.center),
+      // Applying Defaults depending on preset
+      entities: config.entities.map((item) =>
+        item.preset && PresetList.includes(item.preset)
+          ? { ...DefaultItem, ...PresetObject[item.preset], ...item }
+          : item,
+      ),
+    };
   }
 
   protected willUpdate(changedProps: PropertyValues): void {
-    super.willUpdate(changedProps);
-    if (changedProps.has('_config')) {
-      this._updateCenterCard();
-    }
+    if (changedProps.has('_config')) this._updateCenterCard();
+    if (changedProps.has('hass') && this._card) this._card.hass = this.hass;
   }
 
-  protected updated(changedProps: PropertyValues): void {
-    super.updated(changedProps);
-    if (!this._card || (!changedProps.has('hass') && !changedProps.has('editMode') && !changedProps.has('_card'))) {
-      return;
-    }
-    if (this.hass) {
-      this._card.hass = this.hass;
-    }
-  }
-
-  public static get styles(): CSSResultGroup {
-    return styles;
-  }
-
-  public connectedCallback(): void {
-    super.connectedCallback();
-    this.updateComplete.then(() => this._attachObserver());
-  }
-
-  public disconnectedCallback(): void {
-    if (this._resizeObserver) {
-      this._resizeObserver.disconnect();
-    }
-  }
-
-  private async _attachObserver(): Promise<void> {
-    if (!this._resizeObserver) {
-      this._resizeObserver = new ResizeObserver(debounce(() => this._adjustWidth(), 250, false));
-    }
-    const card = this.shadowRoot?.querySelector('ha-card');
-    // If we show an error or warning there is no ha-card
-    if (!card) return;
-    this._resizeObserver.observe(card);
-  }
-
-  private _adjustWidth(): void {
-    const card = this.shadowRoot?.querySelector('ha-card');
-    if (!card) return;
-    this._narrow = card.offsetWidth < 400;
-  }
-
-  private _formatValue(rawValue: number, entity?: string, decimals?: number): [string, number] {
-    const precision = decimals != null ? decimals : entity ? (this.hass.entities[entity]?.display_precision ?? 2) : 2;
+  private _formatValue(value: number, entity: string, decimals?: number): string {
+    const precision = decimals ?? this.hass.entities[entity]?.display_precision ?? 2;
     const factor = 10 ** precision;
-    const rounded = Math.round(rawValue * factor) / factor;
-    return [formatNumber(rounded, this.hass.locale), rounded];
+    return formatNumber(Math.round(value * factor) / factor, this.hass.locale);
   }
 
-  /**
-   * Retrieving the sensor value of hass for a Item as a number
-   * @param item a Settings object
-   * @returns The current value from Homeassistant in Watts
-   */
-  private _val(item: EntitySettings | BarSettings): number {
-    let modifier = item.invert_value ? -1 : 1;
-    //Proper K Scaling e.g. 1kW = 1000W
-    if (item.unit_of_measurement?.charAt(0) === 'k') modifier *= 1000;
-    // If an entity exists, check if the attribute setting is entered -> value from attribute else value from entity
-    let num = this._state(item as EntitySettings) as number;
-    //Applying Threshold
-    const threshold = (item as EntitySettings).threshold || null;
-    num = threshold ? (Math.abs(num) < threshold ? 0 : num) : num;
-    return num * modifier;
-  }
-
-  /**
-   * Retrieving the raw state of an sensor/attribute
-   * @param item A Settings object
-   * @returns entitys/attributes state
-   */
-  private _state(item: EntitySettings): unknown {
-    return item.entity && this.hass.states[item.entity]
-      ? item.attribute
-        ? this.hass.states[item.entity].attributes[item.attribute]
-        : this.hass.states[item.entity].state
-      : null;
+  /** The state of an entity in its own unit, e.g. "1.5 kWh" */
+  private _formatState(entity: string, value: number, decimals?: number): string {
+    return `${this._formatValue(value, entity, decimals)}${getUnit(this.hass, { entity }) ?? ''}`;
   }
 
   /**
@@ -252,55 +147,44 @@ export class PowerDistributionCard extends LitElement {
    */
   protected render(): TemplateResult {
     const left_panel: TemplateResult[] = [];
-    const center_panel: (TemplateResult | LovelaceCard)[] = [];
     const right_panel: TemplateResult[] = [];
 
     let consumption = 0;
     let production = 0;
 
     this._config.entities.forEach((item, index) => {
-      const value = this._val(item);
+      const value = getValue(this.hass, item);
 
       if (!item.calc_excluded) {
-        if (item.producer && value > 0) {
-          production += value;
-        }
-        if (item.consumer && value < 0) {
-          consumption -= value;
-        }
+        if (item.producer && value > 0) production += value;
+        if (item.consumer && value < 0) consumption -= value;
       }
 
-      const _item = this._render_item(value, item, index);
       //Sorting the Items to either side
-      if (index % 2 === 0) left_panel.push(_item);
-      else right_panel.push(_item);
+      const isLeft = index % 2 === 0;
+      (isLeft ? left_panel : right_panel).push(this._renderItem(value, item, isLeft));
     });
 
-    //Populating the Center Panel
-    const center = this._config.center;
-    switch (center.type) {
-      case 'none':
-        break;
-      case 'card':
-        if (this._card) {
-          center_panel.push(this._card);
-        } else if (!center.card) {
-          console.warn('NO CARD');
-        }
-        break;
-      case 'bars':
-        center_panel.push(this._render_bars(consumption, production));
-        break;
-    }
-
-    return html` ${this._narrow ? narrow_styles : undefined}
+    return html`
       <ha-card .header=${this._config.title}>
         <div class="card-content">
           <div id="left-panel">${left_panel}</div>
-          <div id="center-panel">${center_panel}</div>
+          <div id="center-panel">${this._renderCenter(consumption, production)}</div>
           <div id="right-panel">${right_panel}</div>
         </div>
       </ha-card>`;
+  }
+
+  private _renderCenter(consumption: number, production: number) {
+    const { type, bars } = this._config.center;
+    switch (type) {
+      case 'card':
+        return this._card;
+      case 'bars':
+        return bars?.map((bar) => this._renderBar(bar, consumption, production));
+      default:
+        return nothing;
+    }
   }
 
   private _handleAction(ev: ActionHandlerEvent): void {
@@ -312,144 +196,31 @@ export class PowerDistributionCard extends LitElement {
 
   /**
    * Creating a Item Element
-   * @param value The Value of the Sensor
+   * @param value The signed value of the item in its base unit
    * @param item The EntitySettings Object of the Item
-   * @param index The index of the Item. This is needed for the Arrow Directions.
+   * @param isLeft The side the item is on. This is needed for the Arrow Directions.
    * @returns Html for a single Item
    */
-  private _render_item(value: number, item: EntitySettings, index: number): TemplateResult {
+  private _renderItem(value: number, item: EntitySettings, isLeft: boolean): TemplateResult {
     //Placeholder item
     if (!item.entity) {
       return html`<item class="placeholder"></item>`;
     }
-    let math_value = value;
-    //Unit-Of-Display and Unit_of_measurement
-    let unit_of_display = item.unit_of_display || 'W';
-    const uod_split = unit_of_display.charAt(0);
-    if (uod_split[0] === 'k') {
-      math_value /= 1000;
-    } else if (item.unit_of_display === 'adaptive') {
-      //Using the uom suffix enables to adapt the initial unit to the automatic scaling naming
-      let uom_suffix = 'W';
-      if (item.unit_of_measurement) {
-        uom_suffix =
-          item.unit_of_measurement[0] === 'k' ? item.unit_of_measurement.substring(1) : item.unit_of_measurement;
-      }
-      if (Math.abs(math_value) > 999) {
-        math_value /= 1000;
-        unit_of_display = `k${uom_suffix}`;
-      } else {
-        unit_of_display = uom_suffix;
-      }
-    }
 
-    // Arrow directions
-    const state = item.invert_arrow ? math_value * -1 : math_value;
+    const [scaledValue, unit] = this._scaleToDisplayUnit(value, item);
+    const displayValue = item.display_abs ? Math.abs(scaledValue) : scaledValue;
+    // The arrow and the legacy colors follow the sign of this value
+    const flow = item.invert_arrow ? -scaledValue : scaledValue;
+    // E.g. offline sensors
+    const isInvalid = Number.isNaN(value);
 
-    // Toggle Absolute Values
-    math_value = item.display_abs ? Math.abs(math_value) : math_value;
+    const direction = value === 0 || isInvalid ? 'none' : flow > 0 === isLeft ? 'right' : 'left';
+    const iconColor = this._itemColor(item, 'icon_color', value, flow);
+    const arrowColor = this._itemColor(item, 'arrow_color', value, flow);
 
-    // Decimal Precision
-    const [formatValue, formatted_math_value] = this._formatValue(math_value, item.entity, item.decimals);
-
-    //NaNFlag for Offline Sensors for example
-    const NanFlag = Number.isNaN(formatted_math_value);
-
-    // Secondary info
-    let secondary_info: string | undefined;
-    if (item.secondary_info_entity) {
-      if (item.secondary_info_attribute) {
-        secondary_info = `${this._state({ entity: item.secondary_info_entity, attribute: item.secondary_info_attribute })}`;
-      } else {
-        const siRaw = this._state({ entity: item.secondary_info_entity }) as string;
-
-        if (Number.isNaN(parseFloat(siRaw))) {
-          secondary_info = String(siRaw);
-        } else {
-          secondary_info = `${this._formatValue(parseFloat(siRaw), item.secondary_info_entity, item.secondary_info_decimals)[0]}${this._state({ entity: item.secondary_info_entity, attribute: 'unit_of_measurement' }) || ''}`;
-        }
-      }
-    }
-    // Secondary info replace name
-    let displayName = item.name;
-    if (item.secondary_info_replace_name) {
-      displayName = secondary_info;
-      secondary_info = undefined;
-    }
-
-    //Preset Features
-    // 1. Battery Icon
-    let icon = item.icon;
-    if (item.preset === 'battery' && item.battery_percentage_entity) {
-      const bat_val = this._val({ entity: item.battery_percentage_entity });
-      if (!Number.isNaN(bat_val)) {
-        icon = 'mdi:battery';
-        // mdi:battery-100 and -0 don't exist thats why we have to handle it seperately
-        if (bat_val < 5) {
-          icon = 'mdi:battery-outline';
-        } else if (bat_val < 95) {
-          icon = `mdi:battery-${(bat_val / 10).toFixed(0)}0`;
-        }
-      }
-    }
-    // 2. Grid Buy-Sell
-    let nameReplaceFlag = false;
-    let grid_buy_sell = html``;
-    if (item.preset === 'grid' && (item.grid_buy_entity || item.grid_sell_entity)) {
-      nameReplaceFlag = true;
-
-      const gridBuyValue = item.grid_buy_entity
-        ? this._formatValue(this._val({ entity: item.grid_buy_entity }), item.grid_buy_entity, item.decimals)[0]
-        : undefined;
-      const gridSellValue = item.grid_sell_entity
-        ? this._formatValue(this._val({ entity: item.grid_sell_entity }), item.grid_sell_entity, item.decimals)[0]
-        : undefined;
-
-      grid_buy_sell = html`
-        <div class="buy-sell">
-          ${
-            item.grid_buy_entity
-              ? html`<div class="grid-buy">
-                B:
-                ${gridBuyValue}${
-                  this._state({
-                    entity: item.grid_buy_entity,
-                    attribute: 'unit_of_measurement',
-                  }) || undefined
-                }
-              </div>`
-              : undefined
-          }
-          ${
-            item.grid_sell_entity
-              ? html`<div class="grid-sell">
-                S:
-                ${gridSellValue}${
-                  this._state({
-                    entity: item.grid_sell_entity,
-                    attribute: 'unit_of_measurement',
-                  }) || undefined
-                }
-              </div>`
-              : undefined
-          }
-        </div>
-      `;
-    }
-
-    // COLOR CHANGE
-    // New format: base unit (e.g. W), independent of unit_of_display. Legacy format: unchanged behaviour.
-    const color_value = roundForCompare(item.invert_arrow ? value * -1 : value);
-    const colorFor = (key: 'icon_color' | 'arrow_color') =>
-      item[`secondary_info_${key}`] && item.secondary_info_entity
-        ? this._resolveColor(
-            item,
-            item[key],
-            this._state({ entity: item.secondary_info_entity, attribute: item.secondary_info_attribute }),
-          )
-        : this._resolveColor(item, item[key], color_value, state);
-    const icon_color = colorFor('icon_color');
-    const arrow_color = colorFor('arrow_color');
+    const secondaryInfo = this._secondaryInfo(item);
+    const replaceName = item.secondary_info_replace_name;
+    const showBuySell = item.preset === 'grid' && (item.grid_buy_entity || item.grid_sell_entity);
 
     return html`
       <item
@@ -457,181 +228,185 @@ export class PowerDistributionCard extends LitElement {
         .tap_action=${item.tap_action}
         .double_tap_action=${item.double_tap_action}
         @action=${this._handleAction}
-        .actionHandler=${actionHandler({
-          hasDoubleClick: hasAction(item.double_tap_action),
-        })}
+        .actionHandler=${actionHandler({ hasDoubleClick: hasAction(item.double_tap_action) })}
       >
         <badge>
           <icon>
-            <ha-icon icon="${icon}" style="${icon_color ? `color:${icon_color};` : ''}"></ha-icon>
-            ${secondary_info ? html`<p class="secondary">${secondary_info}</p>` : null}
+            <ha-icon icon="${this._itemIcon(item)}" style="${iconColor ? `color:${iconColor};` : ''}"></ha-icon>
+            ${secondaryInfo && !replaceName ? html`<p class="secondary">${secondaryInfo}</p>` : nothing}
           </icon>
-          ${nameReplaceFlag ? grid_buy_sell : html`<p class="subtitle">${displayName}</p>`}
+          ${
+            showBuySell
+              ? this._renderBuySell(item)
+              : html`<p class="subtitle">${replaceName ? secondaryInfo : item.name}</p>`
+          }
         </badge>
         <value>
-          <p>${NanFlag ? `` : formatValue} ${NanFlag ? `` : unit_of_display}</p>
-          ${
-            !item.hide_arrows
-              ? this._render_arrow(
-                  //This takes the side the item is on (index even = left) into account for the arrows
-                  value === 0 || NanFlag
-                    ? 'none'
-                    : index % 2 === 0
-                      ? state > 0
-                        ? 'right'
-                        : 'left'
-                      : state > 0
-                        ? 'left'
-                        : 'right',
-                  arrow_color,
-                )
-              : html``
-          }
+          <p>${isInvalid ? nothing : `${this._formatValue(displayValue, item.entity, item.decimals)} ${unit}`}</p>
+          ${item.hide_arrows ? nothing : this._renderArrow(direction, arrowColor)}
         </value>
       </item>
     `;
   }
 
+  /** Converts a value from its base unit to `unit_of_display` */
+  private _scaleToDisplayUnit(value: number, item: EntitySettings): [number, string] {
+    const unit = item.unit_of_display || 'W';
+    if (unit !== 'adaptive') return [value / unitFactor(unit), unit];
+
+    const base = baseUnit(getUnit(this.hass, item) ?? 'W');
+    return Math.abs(value) > 999 ? [value / 1000, `k${base}`] : [value, base];
+  }
+
+  private _secondaryInfo(item: EntitySettings): string | undefined {
+    const { secondary_info_entity: entity, secondary_info_attribute: attribute } = item;
+    if (!entity) return undefined;
+
+    const state = String(getState(this.hass, entity, attribute));
+    const value = parseFloat(state);
+    return attribute || Number.isNaN(value) ? state : this._formatState(entity, value, item.secondary_info_decimals);
+  }
+
+  /** The configured icon or the charge level of the battery preset */
+  private _itemIcon(item: EntitySettings): string | undefined {
+    if (item.preset !== 'battery' || !item.battery_percentage_entity) return item.icon;
+
+    const charge = Number(getState(this.hass, item.battery_percentage_entity));
+    if (Number.isNaN(charge)) return item.icon;
+    // mdi:battery-100 and -0 don't exist thats why we have to handle it seperately
+    if (charge < 5) return 'mdi:battery-outline';
+    if (charge < 95) return `mdi:battery-${(charge / 10).toFixed(0)}0`;
+    return 'mdi:battery';
+  }
+
+  /** Grid import and export, shown instead of the name */
+  private _renderBuySell(item: EntitySettings): TemplateResult {
+    const line = (label: string, className: string, entity?: string) =>
+      entity
+        ? html`<div class="${className}">
+            ${label}: ${this._formatState(entity, Number(getState(this.hass, entity)), item.decimals)}
+          </div>`
+        : nothing;
+
+    return html`
+      <div class="buy-sell">
+        ${line('B', 'grid-buy', item.grid_buy_entity)}
+        ${line('S', 'grid-sell', item.grid_sell_entity)}
+      </div>
+    `;
+  }
+
   /**
    * Resolves a value dependent color config to a CSS color
-   * @param config Rule list or legacy `{ bigger, equal, smaller }` object
-   * @param value Signed value in the base unit or the raw secondary info (used by the rule list)
-   * @param legacyValue Signed value in the unit of display (used by the legacy format, compared to color_threshold)
+   * @param value Signed value in the base unit, compared by the rule list
+   * @param flow Signed value in the unit of display, compared to color_threshold by the legacy format
    */
-  private _resolveColor(
+  private _itemColor(
     item: EntitySettings,
-    config: ColorConfig | undefined,
-    value: unknown,
-    legacyValue = value,
+    key: 'icon_color' | 'arrow_color',
+    value: number,
+    flow: number,
   ): string | undefined {
-    const v = isLegacyColorConfig(config) ? legacyValue : value;
-    const color = resolveColor(toRules(config, item.color_threshold || 0), v);
+    const config = item[key];
+    let compared: unknown;
+    if (item[`secondary_info_${key}`] && item.secondary_info_entity) {
+      compared = getState(this.hass, item.secondary_info_entity, item.secondary_info_attribute);
+    } else if (isLegacyColorConfig(config)) {
+      compared = flow;
+    } else {
+      compared = roundForCompare(item.invert_arrow ? -value : value);
+    }
+    const color = resolveColor(toRules(config, item.color_threshold || 0), compared);
     return color && computeCssColor(color);
   }
 
   /**
    * Render function for Generating Arrows (CSS Only)
    * @param direction One of three Options: none, right, left
-   * @param index To detect which side the item is on and adapt the direction accordingly
    */
-  private _render_arrow(direction: ArrowStates, color?: string): TemplateResult {
-    const a = this._config.animation;
+  private _renderArrow(direction: ArrowStates, color?: string): TemplateResult {
     if (direction === 'none') {
       return html` <div class="blank" style="${color ? `background-color:${color};` : ''}"></div> `;
-    } else {
-      return html`
-        <div class="arrow-container ${direction}">
-          <div class="arrow ${a} " style="border-left-color: ${color};"></div>
-          <div class="arrow ${a} ${a === 'flash' ? 'delay-1' : ''}" style="border-left-color: ${color};"></div>
-          <div class="arrow ${a} ${a === 'flash' ? 'delay-2' : ''}" style="border-left-color: ${color};"></div>
-          <div class="arrow ${a}" style="border-left-color: ${color};"></div>
-        </div>
-      `;
     }
+    const { animation } = this._config;
+    const delays = animation === 'flash' ? ['', 'delay-1', 'delay-2', ''] : ['', '', '', ''];
+    return html`
+      <div class="arrow-container ${direction}">
+        ${delays.map(
+          (delay) => html`<div class="arrow ${animation} ${delay}" style="border-left-color: ${color};"></div>`,
+        )}
+      </div>
+    `;
+  }
+
+  /** The value of a bar: its entity or a percentage calculated from the items */
+  private _barValue(bar: BarSettings, consumption: number, production: number): number {
+    const percentage = (part: number, total: number) =>
+      total === 0 ? 0 : Math.min(Math.round((part * 100) / total), 100);
+
+    if (!bar.entity) {
+      if (bar.preset === 'autarky') return percentage(production, consumption);
+      if (bar.preset === 'ratio') return percentage(consumption, production);
+    }
+    return Number(getValue(this.hass, bar).toFixed(0));
   }
 
   /**
-   * Render Support Function Calculating and Generating the Autarky and Ratio Bars
+   * Render function for the bars in the center, e.g. Autarky and Ratio
    * @param consumption the total home consumption
    * @param production the total home production
-   * @returns html containing the bars as Template Results
    */
-  private _render_bars(consumption: number, production: number): TemplateResult {
-    const bars: TemplateResult[] = [];
-    if (!this._config.center.bars || this._config.center.bars.length === 0) return html``;
-    this._config.center.bars.forEach((element) => {
-      let value = -1;
+  private _renderBar(bar: BarSettings, consumption: number, production: number): TemplateResult {
+    const lower = bar.lower_bound ?? 0;
+    const upper = bar.upper_bound ?? 100;
+    const value = this._barValue(bar, consumption, production);
+    const height = Math.min(Math.max(((value - lower) / (upper - lower)) * 100, 0), 100);
 
-      switch (element.preset) {
-        case 'autarky': //Autarky in Percent = Home Production(Solar, Battery)*100 / Home Consumption
-          if (!element.entity)
-            value = consumption !== 0 ? Math.min(Math.round((production * 100) / Math.abs(consumption)), 100) : 0;
-          break;
-        case 'ratio': //Ratio in Percent = Home Consumption / Home Production(Solar, Battery)*100
-          if (!element.entity)
-            value = production !== 0 ? Math.min(Math.round((Math.abs(consumption) * 100) / production), 100) : 0;
-          break;
-      }
-      const rawValue = value < 0 ? parseInt(this._val(element).toFixed(0), 10) : value;
-      const lb = element.lower_bound ?? 0;
-      const ub = element.upper_bound ?? 100;
-      const barHeight = Math.min(Math.max(((rawValue - lb) / (ub - lb)) * 100, 0), 100);
-      bars.push(html`
-        <div
-          class="bar-element"
-          .entity=${element.entity}
-          .tap_action=${element.tap_action}
-          .double_tap_action=${element.double_tap_action}
-          @action=${this._handleAction}
-          .actionHandler=${actionHandler({
-            hasDoubleClick: hasAction(element.double_tap_action),
-          })}
-          style="${element.tap_action || element.double_tap_action ? 'cursor: pointer;' : ''}"
-        >
-          <p class="bar-percentage">${Math.round(barHeight)}${element.unit_of_measurement || '%'}</p>
-          <div class="bar-wrapper" style="${element.bar_bg_color ? `background-color:${computeCssColor(element.bar_bg_color)};` : ''}">
-            <bar style="height:${barHeight}%; background-color:${element.bar_color ? computeCssColor(element.bar_color) : ''};" />
-          </div>
-          <p>${element.name || ''}</p>
+    return html`
+      <div
+        class="bar-element"
+        .entity=${bar.entity}
+        .tap_action=${bar.tap_action}
+        .double_tap_action=${bar.double_tap_action}
+        @action=${this._handleAction}
+        .actionHandler=${actionHandler({ hasDoubleClick: hasAction(bar.double_tap_action) })}
+        style="${bar.tap_action || bar.double_tap_action ? 'cursor: pointer;' : ''}"
+      >
+        <p class="bar-percentage">${Math.round(height)}${getUnit(this.hass, bar) ?? '%'}</p>
+        <div class="bar-wrapper" style="${bar.bar_bg_color ? `background-color:${computeCssColor(bar.bar_bg_color)};` : ''}">
+          <bar style="height:${height}%; background-color:${bar.bar_color ? computeCssColor(bar.bar_color) : ''};"></bar>
         </div>
-      `);
-    });
-    return html`${bars}`;
+        <p>${bar.name || ''}</p>
+      </div>
+    `;
   }
 
   private _updateCenterCard(): void {
-    const center = this._config?.center;
-    if (center?.type !== 'card' || !center.card) {
+    const { type, card } = this._config.center;
+    if (type !== 'card' || !card) {
       this._cardConfig = undefined;
       this._card = undefined;
-      return;
+    } else if (!this._card || !deepEqual(this._cardConfig, card)) {
+      this._cardConfig = card;
+      this._loadCenterCard(card);
     }
-
-    if (this._card && this._cardConfig && deepEqual(this._cardConfig, center.card)) {
-      return;
-    }
-
-    const cardConfig = center.card;
-    this._cardConfig = cardConfig;
-    this._createCardElement(cardConfig).then((element) => {
-      if (this._cardConfig === cardConfig) {
-        this._card = element;
-      }
-    });
   }
 
-  private async _createCardElement(cardConfig: LovelaceCardConfig): Promise<LovelaceCard> {
-    let element: LovelaceCard;
-    if (window.loadCardHelpers) {
-      const helpers = await window.loadCardHelpers();
-      element = helpers.createCardElement(cardConfig);
-    } else {
-      element = createThing(cardConfig);
-    }
-    if (this.hass) {
-      element.hass = this.hass;
-    }
-    element.addEventListener(
+  private async _loadCenterCard(config: LovelaceCardConfig): Promise<void> {
+    const helpers = await window.loadCardHelpers();
+    // The config changed in the meantime
+    if (this._cardConfig !== config) return;
+
+    const card = helpers.createCardElement(config);
+    card.hass = this.hass;
+    card.addEventListener(
       'll-rebuild',
       (ev) => {
         ev.stopPropagation();
-        this._rebuildCard(element, cardConfig);
+        this._loadCenterCard(config);
       },
       { once: true },
     );
-    return element;
-  }
-
-  private async _rebuildCard(cardElToReplace: LovelaceCard, config: LovelaceCardConfig): Promise<void> {
-    const newCardEl = await this._createCardElement(config);
-    if (this._cardConfig !== config) {
-      return;
-    }
-    if (cardElToReplace.parentElement) {
-      cardElToReplace.parentElement.replaceChild(newCardEl, cardElToReplace);
-    }
-    if (this._card === cardElToReplace) {
-      this._card = newCardEl;
-    }
+    this._card = card;
   }
 }
