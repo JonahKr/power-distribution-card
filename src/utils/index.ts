@@ -1,4 +1,5 @@
 export * from './custom-cards';
+export * from './entity-suggestion';
 export type { ActionConfig } from './ha/action';
 export * from './ha/action_handler';
 export { fireEvent, type HASSDomEvent } from './ha/fire_event';

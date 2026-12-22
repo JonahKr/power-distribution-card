@@ -2,6 +2,10 @@
   "common": {
     "description": "Eine Karte zur Visualizierung von Stromverteilungen"
   },
+  "suggestions": {
+    "as_consumer": "Als Verbraucher",
+    "as_producer": "Als Erzeuger"
+  },
   "editor": {
     "actions": {
       "add": "Hinzufügen",

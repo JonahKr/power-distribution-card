@@ -214,6 +214,13 @@ The easiest way to get your Card up and running, is by defining the entities for
 </p>
 
 
+### Card suggestions
+On Home Assistant 2026.6 and newer, the card also shows up under **Community** in the card picker when you
+pick a power sensor (`device_class: power`). The suggested config guesses a fitting preset from the entity
+name — e.g. a sensor called `sensor.pv_inverter_power` is pre-configured as `solar`. If the name gives no
+hint, you are offered the entity as either a consumer or a producer. Everything else is added in the editor
+as usual. Older Home Assistant versions simply ignore this and are unaffected.
+
 ### Placeholder
 By submitting an empty entity_id and preset, you will generate a plain transparent placeholder item which can be used to further customize your layout.
 Alternatively you can use the provided `placeholder` preset.

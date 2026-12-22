@@ -1,5 +1,5 @@
 import type { PresetType } from './presets';
-import type { ActionConfig, LovelaceCard, LovelaceCardConfig } from './utils';
+import type { ActionConfig, CustomCardEntry, LovelaceCard, LovelaceCardConfig } from './utils';
 import type { ColorConfig } from './utils/color-rules';
 import type { NavigateOptions } from './utils/ha/navigate';
 
@@ -95,6 +95,6 @@ export interface CardHelpers {
 declare global {
   interface Window {
     loadCardHelpers: () => Promise<CardHelpers>;
-    customCards: { type?: string; name?: string; description?: string; preview?: boolean }[];
+    customCards: CustomCardEntry[];
   }
 }
