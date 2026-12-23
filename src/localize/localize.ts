@@ -1,12 +1,14 @@
 import type { HaFormSchema } from '../editor/ha-form';
 import * as de from './languages/de.json';
 import * as en from './languages/en.json';
+import * as eu from './languages/eu.json';
 import * as sk from './languages/sk.json';
 
 const languages = {
   en,
   de,
   sk,
+  eu,
 };
 
 const lookup = (language, key: string): string => key.split('.').reduce((o, i) => o?.[i], language);
