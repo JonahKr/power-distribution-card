@@ -61,10 +61,10 @@ export const fireEvent = <HassEvent extends ValidHassDomEvent>(
     bubbles?: boolean;
     cancelable?: boolean;
     composed?: boolean;
-  }
+  },
 ) => {
   options = options || {};
-  // @ts-ignore
+  // @ts-expect-error
   detail = detail === null || detail === undefined ? {} : detail;
   const event = new Event(type, {
     bubbles: options.bubbles === undefined ? true : options.bubbles,

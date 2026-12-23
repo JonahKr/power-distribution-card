@@ -4,7 +4,6 @@
  * https://github.com/home-assistant/frontend/blob/dev/src/types.ts
  */
 
-
 import type {
   Auth,
   Connection,
@@ -14,11 +13,10 @@ import type {
   HassServices,
   HassServiceTarget,
   MessageBase,
-} from "home-assistant-js-websocket";
-import { HTMLTemplateResult } from "lit";
+} from 'home-assistant-js-websocket';
+import type { HTMLTemplateResult } from 'lit';
 
-
-type EntityCategory = "config" | "diagnostic";
+type EntityCategory = 'config' | 'diagnostic';
 
 export interface EntityRegistryDisplayEntry {
   entity_id: string;
@@ -57,8 +55,8 @@ export interface DeviceRegistryEntry extends RegistryEntry {
   via_device_id: string | null;
   area_id: string | null;
   name_by_user: string | null;
-  entry_type: "service" | null;
-  disabled_by: "user" | "integration" | "config_entry" | null;
+  entry_type: 'service' | null;
+  disabled_by: 'user' | 'integration' | 'config_entry' | null;
   configuration_url: string | null;
   primary_config_entry: string | null;
 }
@@ -83,12 +81,11 @@ export interface FloorRegistryEntry extends RegistryEntry {
   aliases: string[];
 }
 
-
 export interface ThemeVars {
   // Incomplete
-  "primary-color": string;
-  "text-primary-color": string;
-  "accent-color": string;
+  'primary-color': string;
+  'text-primary-color': string;
+  'accent-color': string;
   [key: string]: string;
 }
 
@@ -112,44 +109,44 @@ export interface Themes {
 }
 
 export enum NumberFormat {
-  language = "language",
-  system = "system",
-  comma_decimal = "comma_decimal",
-  decimal_comma = "decimal_comma",
-  quote_decimal = "quote_decimal",
-  space_comma = "space_comma",
-  none = "none",
+  language = 'language',
+  system = 'system',
+  comma_decimal = 'comma_decimal',
+  decimal_comma = 'decimal_comma',
+  quote_decimal = 'quote_decimal',
+  space_comma = 'space_comma',
+  none = 'none',
 }
 
 export enum TimeFormat {
-  language = "language",
-  system = "system",
-  am_pm = "12",
-  twenty_four = "24",
+  language = 'language',
+  system = 'system',
+  am_pm = '12',
+  twenty_four = '24',
 }
 
 export enum TimeZone {
-  local = "local",
-  server = "server",
+  local = 'local',
+  server = 'server',
 }
 
 export enum DateFormat {
-  language = "language",
-  system = "system",
-  DMY = "DMY",
-  MDY = "MDY",
-  YMD = "YMD",
+  language = 'language',
+  system = 'system',
+  DMY = 'DMY',
+  MDY = 'MDY',
+  YMD = 'YMD',
 }
 
 export enum FirstWeekday {
-  language = "language",
-  monday = "monday",
-  tuesday = "tuesday",
-  wednesday = "wednesday",
-  thursday = "thursday",
-  friday = "friday",
-  saturday = "saturday",
-  sunday = "sunday",
+  language = 'language',
+  monday = 'monday',
+  tuesday = 'tuesday',
+  wednesday = 'wednesday',
+  thursday = 'thursday',
+  friday = 'friday',
+  saturday = 'saturday',
+  sunday = 'sunday',
 }
 
 export interface FrontendLocaleData {
@@ -163,12 +160,8 @@ export interface FrontendLocaleData {
 
 export type LocalizeFunc = (
   key: string,
-  values?: Record<
-    string,
-    string | number | HTMLTemplateResult | null | undefined
-  >
+  values?: Record<string, string | number | HTMLTemplateResult | null | undefined>,
 ) => string;
-
 
 export interface ValueChangedEvent<T> extends CustomEvent {
   detail: {
@@ -179,9 +172,9 @@ export interface ValueChangedEvent<T> extends CustomEvent {
 export type Constructor<T = any> = new (...args: any[]) => T;
 
 export interface ClassElement {
-  kind: "field" | "method";
+  kind: 'field' | 'method';
   key: PropertyKey;
-  placement: "static" | "prototype" | "own";
+  placement: 'static' | 'prototype' | 'own';
   initializer?: (...args) => unknown;
   extras?: ClassElement[];
   finisher?: <T>(cls: Constructor<T>) => undefined | Constructor<T>;
@@ -239,13 +232,9 @@ export interface CalendarViewChanged {
   view: string;
 }
 
-export type FullCalendarView =
-  | "dayGridMonth"
-  | "dayGridWeek"
-  | "dayGridDay"
-  | "listWeek";
+export type FullCalendarView = 'dayGridMonth' | 'dayGridWeek' | 'dayGridDay' | 'listWeek';
 
-export type ThemeMode = "auto" | "light" | "dark";
+export type ThemeMode = 'auto' | 'light' | 'dark';
 
 export interface ToggleButton {
   label: string;
@@ -278,7 +267,7 @@ export interface Notification {
   notification_id: string;
   message: string;
   title: string;
-  status: "read" | "unread";
+  status: 'read' | 'unread';
   created_at: string;
 }
 
@@ -302,39 +291,38 @@ export interface ServiceCallRequest {
   target?: HassServiceTarget;
 }
 
-
 export interface CoreFrontendUserData {
   showAdvanced?: boolean;
   showEntityIdPicker?: boolean;
 }
 
 export type TranslationCategory =
-  | "title"
-  | "state"
-  | "entity"
-  | "entity_component"
-  | "exceptions"
-  | "config"
-  | "config_subentries"
-  | "config_panel"
-  | "options"
-  | "device_automation"
-  | "mfa_setup"
-  | "system_health"
-  | "application_credentials"
-  | "issues"
-  | "selector"
-  | "services";
+  | 'title'
+  | 'state'
+  | 'entity'
+  | 'entity_component'
+  | 'exceptions'
+  | 'config'
+  | 'config_subentries'
+  | 'config_panel'
+  | 'options'
+  | 'device_automation'
+  | 'mfa_setup'
+  | 'system_health'
+  | 'application_credentials'
+  | 'issues'
+  | 'selector'
+  | 'services';
 
 export const getHassTranslations = async (
   hass: HomeAssistant,
   language: string,
   category: TranslationCategory,
   integration?: string | string[],
-  config_flow?: boolean
+  config_flow?: boolean,
 ): Promise<Record<string, unknown>> => {
   const result = await hass.callWS<{ resources: Record<string, unknown> }>({
-    type: "frontend/get_translations",
+    type: 'frontend/get_translations',
     language,
     category,
     integration,
@@ -342,7 +330,6 @@ export const getHassTranslations = async (
   });
   return result.resources;
 };
-
 
 export interface HomeAssistant {
   auth: Auth & { external?: any };
@@ -376,32 +363,33 @@ export interface HomeAssistant {
   enableShortcuts: boolean;
   vibrate: boolean;
   debugConnection: boolean;
-  dockedSidebar: "docked" | "always_hidden" | "auto";
+  dockedSidebar: 'docked' | 'always_hidden' | 'auto';
   defaultPanel: string;
   moreInfoEntityId: string | null;
   user?: CurrentUser;
   userData?: CoreFrontendUserData | null;
   hassUrl(path?): string;
   callService<T = any>(
-    domain: ServiceCallRequest["domain"],
-    service: ServiceCallRequest["service"],
-    serviceData?: ServiceCallRequest["serviceData"],
-    target?: ServiceCallRequest["target"],
+    domain: ServiceCallRequest['domain'],
+    service: ServiceCallRequest['service'],
+    serviceData?: ServiceCallRequest['serviceData'],
+    target?: ServiceCallRequest['target'],
     notifyOnError?: boolean,
-    returnResponse?: boolean
+    returnResponse?: boolean,
   ): Promise<ServiceCallResponse<T>>;
   callApi<T>(
-    method: "GET" | "POST" | "PUT" | "DELETE",
-    path: string,
-    parameters?: Record<string, any>,
-    headers?: Record<string, string>
-  ): Promise<T>;
-  callApiRaw( // introduced in 2024.11
-    method: "GET" | "POST" | "PUT" | "DELETE",
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     path: string,
     parameters?: Record<string, any>,
     headers?: Record<string, string>,
-    signal?: AbortSignal
+  ): Promise<T>;
+  callApiRaw(
+    // introduced in 2024.11
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    path: string,
+    parameters?: Record<string, any>,
+    headers?: Record<string, string>,
+    signal?: AbortSignal,
   ): Promise<Response>;
   fetchWithAuth(path: string, init?: Record<string, any>): Promise<Response>;
   sendWS(msg: MessageBase): void;
@@ -409,14 +397,10 @@ export interface HomeAssistant {
   loadBackendTranslation(
     category: Parameters<typeof getHassTranslations>[2],
     integrations?: Parameters<typeof getHassTranslations>[3],
-    configFlow?: Parameters<typeof getHassTranslations>[4]
+    configFlow?: Parameters<typeof getHassTranslations>[4],
   ): Promise<LocalizeFunc>;
   loadFragmentTranslation(fragment: string): Promise<LocalizeFunc | undefined>;
   formatEntityState(stateObj: HassEntity, state?: string): string;
-  formatEntityAttributeValue(
-    stateObj: HassEntity,
-    attribute: string,
-    value?: any
-  ): string;
+  formatEntityAttributeValue(stateObj: HassEntity, attribute: string, value?: any): string;
   formatEntityAttributeName(stateObj: HassEntity, attribute: string): string;
 }

@@ -1,39 +1,25 @@
-import { LitElement, TemplateResult, html, css, CSSResultGroup, nothing } from 'lit';
-import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
-import { property, state } from 'lit/decorators.js';
-import { EDITOR_TAG, ITEM_EDITOR_TAG, BAR_EDITOR_TAG, ITEMS_EDITOR_TAG } from '../card-tags';
-
-
 import { mdiPencil } from '@mdi/js';
-
-import { getLovelace } from '../utils';
-import {
-  PDCConfig,
-  EntitySettings,
-  CustomValueEvent,
-} from '../types';
+import { type CSSResultGroup, css, html, LitElement, nothing, type TemplateResult } from 'lit';
+import { property, state } from 'lit/decorators.js';
+import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
+import { BAR_EDITOR_TAG, EDITOR_TAG, ITEM_EDITOR_TAG, ITEMS_EDITOR_TAG } from '../card-tags';
 import { computeLabel, localize } from '../localize/localize';
-
+import type { BarSettings, Center, EntitySettings, PDCConfig } from '../types';
+import { fireEvent, type HomeAssistant } from '../utils';
+import { loadHaComponents } from '../utils/ha-component-loader';
+import { migrateCenter } from '../utils/migrate-center';
+import './bar-editor';
+import type { HaFormSchema } from './ha-form';
 import './item-editor';
 import './items-editor';
-import './bar-editor';
-
-import { loadHaComponents } from '../utils/ha-component-loader';
-import { HaFormSchema } from './ha-form';
-import { fireEvent, HomeAssistant } from '../utils';
 
 /**
  * Editor Settings
  */
 const animation = ['none', 'flash', 'slide'];
-const center = ['none', 'card', 'bars'];
+const center: Center['type'][] = ['none', 'card', 'bars'];
 
-type EditorType = 'main' | 'item' | 'bars' | 'card';
-
-type Editor = {
-  type: EditorType;
-  index?: number;
-}
+type Editor = { type: 'main' | 'bars' | 'card' } | { type: 'item'; index: number };
 
 const SCHEMA: HaFormSchema[] = [
   { name: 'title', selector: { text: {} } },
@@ -47,22 +33,11 @@ export class PowerDistributionCardEditor extends LitElement {
   @state() private _activeEditor: Editor = { type: 'main' };
 
   public setConfig(config: PDCConfig) {
-    // Migrate old format: center.content -> center.bars or center.card
-    if (config.center && 'content' in config.center) {
-      const oldContent = (config.center as any).content;
-      const { content: _removed, ..._centerWithoutContent } = config.center as any;
-      let newCenter: PDCConfig['center'];
-      if (config.center.type === 'bars') {
-        newCenter = { ..._centerWithoutContent, bars: oldContent };
-      } else if (config.center.type === 'card') {
-        newCenter = { ..._centerWithoutContent, card: oldContent };
-      } else {
-        newCenter = _centerWithoutContent;
-      }
-      this._config = { ...config, center: newCenter };
-      fireEvent(this, 'config-changed', { config: this._config });
-    } else {
+    const center = migrateCenter(config.center);
+    if (center === config.center) {
       this._config = config;
+    } else {
+      this._updateConfig({ ...config, center });
     }
   }
 
@@ -78,87 +53,63 @@ export class PowerDistributionCardEditor extends LitElement {
     }
 
     // All Subpages get an additional header
-    const content: (TemplateResult | typeof nothing)[] = [
-      html`
-        <div class="header">
-          <div class="back-title">
-            <ha-icon-button-arrow-prev @click=${this._goBack}>
-            </ha-icon-button-arrow-prev>
-          </div>
-        </div>`,
-    ];
+    return html`
+      <div class="header">
+        <div class="back-title">
+          <ha-icon-button-arrow-prev @click=${this._goBack}></ha-icon-button-arrow-prev>
+        </div>
+      </div>
+      ${this._renderSubEditor(this._activeEditor)}
+    `;
+  }
 
-    switch (this._activeEditor.type) {
+  private _renderSubEditor(editor: Editor) {
+    switch (editor.type) {
       case 'item':
-        content.push(this._renderItemEditor());
-        break;
+        return this._renderItemEditor(editor.index);
       case 'bars':
-        content.push(this._renderBarEditor());
-        break;
+        return this._renderBarEditor();
       case 'card':
-        content.push(this._renderCardEditor());
-        break;
+        return this._renderCardEditor();
+      default:
+        return nothing;
     }
-    return html`${content}`;
   }
 
-  protected _enableCenterEditor(ev: any): void {
-    ev.stopPropagation();
-
-    this._activeEditor = { type: ev.currentTarget.value };
-  }
-
-  protected _enableItemEditor(ev: any): void {
-    ev.stopPropagation();
-
-    this._activeEditor = {
-      type: 'item',
-      index: ev.detail,
-    };
-  }
-
-  protected _goBack(): void {
+  private _goBack(): void {
     this._activeEditor = { type: 'main' };
   }
 
-  protected _valueChanged(ev: CustomValueEvent<unknown>) {
-    ev.stopPropagation();
-    if (!this._config || !this.hass) {
-      return;
-    }
-    const target = ev.target;
-    const detail = ev.detail;
-    if (target && detail) {
-      if (target.configValue) {
-        let value: any = detail;
-
-        // Specific Case
-        if (target.configValue == 'center.type') {
-          value = detail.value;
-        }
-
-        // We split the target configValue by '.' to allow for nested config values of depth 1
-        const configValues = target.configValue.split('.');
-
-        this._config = {
-          ...this._config,
-          [configValues[0]]: configValues.length > 1 ? {
-            ...this._config[configValues[0]],
-            [configValues[1]]: value,
-          } : value,
-        };
-
-      } else {
-        // Assuming a return from ha-form
-        this._config = detail.value as PDCConfig;
-      }
-
-      fireEvent(this, 'config-changed', { config: this._config });
-    }
+  private _updateConfig(config: PDCConfig): void {
+    this._config = config;
+    fireEvent(this, 'config-changed', { config });
   }
 
+  private _formChanged(ev: CustomEvent<{ value: PDCConfig }>): void {
+    ev.stopPropagation();
+    this._updateConfig(ev.detail.value);
+  }
 
-  protected _renderMainEditor(): TemplateResult {
+  private _centerTypeChanged(ev: CustomEvent<{ value: Center['type'] }>): void {
+    ev.stopPropagation();
+    this._updateConfig({ ...this._config, center: { ...this._config.center, type: ev.detail.value } });
+  }
+
+  private _entitiesChanged(ev: CustomEvent<EntitySettings[]>): void {
+    this._updateConfig({ ...this._config, entities: ev.detail });
+  }
+
+  private _barsChanged(ev: CustomEvent<BarSettings[]>): void {
+    this._updateConfig({ ...this._config, center: { ...this._config.center, bars: ev.detail } });
+  }
+
+  private _itemChanged(index: number, item: EntitySettings): void {
+    const entities = this._config.entities.map((entity, i) => (i === index ? item : entity));
+    this._updateConfig({ ...this._config, entities });
+  }
+
+  private _renderMainEditor(): TemplateResult {
+    const centerType = this._config.center?.type || 'none';
 
     return html`
       <ha-form
@@ -166,78 +117,55 @@ export class PowerDistributionCardEditor extends LitElement {
         .data=${this._config}
         .schema=${SCHEMA}
         .computeLabel=${computeLabel}
-        @value-changed=${this._valueChanged}
+        @value-changed=${this._formChanged}
       ></ha-form>
 
       <br />
-      <div class="entity row">
+      <div class="row">
         <ha-select
-          style="flex-grow: 1"
           label="${localize('editor.settings.center')}"
-          .configValue=${'center.type'}
-          @selected=${this._valueChanged}
-          .value=${this._config?.center?.type || 'none'}
+          .value=${centerType}
           .options=${center.map((val) => ({ value: val, label: val }))}
+          @selected=${this._centerTypeChanged}
         ></ha-select>
-        ${this._config?.center?.type != 'none'
-        ? html`<ha-icon-button
+        ${
+          centerType === 'none'
+            ? nothing
+            : html`<ha-icon-button
               class="edit-icon"
-              .value=${this._config?.center?.type}
               .path=${mdiPencil}
-              @click="${this._enableCenterEditor}"
+              @click=${() => {
+                this._activeEditor = { type: centerType };
+              }}
             ></ha-icon-button>`
-        : ''}
-        </div>
-        <br />
-        ${staticHtml`<${unsafeStatic(ITEMS_EDITOR_TAG)}
-          .hass=${this.hass}
-          .entities=${this._config.entities}
-          .configValue=${'entities'}
-          @edit-item=${this._enableItemEditor}
-          @config-changed=${this._valueChanged}
-        ></${unsafeStatic(ITEMS_EDITOR_TAG)}>`}
+        }
       </div>
+      <br />
+      ${staticHtml`<${unsafeStatic(ITEMS_EDITOR_TAG)}
+        .hass=${this.hass}
+        .entities=${this._config.entities ?? []}
+        @edit-item=${(ev: CustomEvent<number>) => {
+          this._activeEditor = { type: 'item', index: ev.detail };
+        }}
+        @entities-changed=${this._entitiesChanged}
+      ></${unsafeStatic(ITEMS_EDITOR_TAG)}>`}
     `;
   }
 
-  protected _renderItemEditor() {
-    const index = this._activeEditor.index;
-    if (index == undefined) {
-      return nothing;
-    }
-
+  private _renderItemEditor(index: number) {
     return staticHtml`<${unsafeStatic(ITEM_EDITOR_TAG)}
       .hass=${this.hass}
       .config=${this._config.entities[index]}
-      @config-changed=${this._itemChanged}
+      @item-changed=${(ev: CustomEvent<EntitySettings>) => this._itemChanged(index, ev.detail)}
     ></${unsafeStatic(ITEM_EDITOR_TAG)}>`;
   }
 
-  /**
-   * Bar Editor
-   * -------------------
-   * This Bar Editor allows the user to easily add and remove new bars.
-   */
-  protected _renderBarEditor() {
+  private _renderBarEditor() {
     return staticHtml`<${unsafeStatic(BAR_EDITOR_TAG)}
       .hass=${this.hass}
-      .config=${this._config.center.bars}
-      .configValue=${'center.bars'}
-      @config-changed=${this._valueChanged}
+      .bars=${this._config.center?.bars ?? []}
+      @bars-changed=${this._barsChanged}
     ></${unsafeStatic(BAR_EDITOR_TAG)}>`;
-  }
-
-  private _itemChanged(ev: CustomEvent<EntitySettings>) {
-    ev.stopPropagation();
-    if (!this._config || !this.hass) {
-      return;
-    }
-    const index = this._activeEditor.index;
-    if (index != undefined) {
-      const entities = [...this._config.entities];
-      entities[index] = ev.detail;
-      fireEvent(this, 'config-changed', { config: { ...this._config, entities: entities } });
-    }
   }
 
   private _renderCardEditor(): TemplateResult {
@@ -253,79 +181,22 @@ export class PowerDistributionCardEditor extends LitElement {
     `;
   }
 
-  private _cardChanged(ev: CustomEvent): void {
-    ev.stopPropagation();
-    if (!this._config || !this.hass) return;
-    this._config = {
-      ...this._config,
-      center: { ...this._config.center, card: ev.detail.config },
-    };
-    fireEvent(this, 'config-changed', { config: this._config });
-  }
-
-  /**
-   * The Second Part comes from here: https://github.com/home-assistant/frontend/blob/dev/src/resources/ha-sortable-style.ts
-   * @returns Editor CSS
-   */
-  static get styles(): CSSResultGroup[] {
-    return [
-      css`
-        .checkbox {
-          display: flex;
-          align-items: center;
-          padding: 8px 0;
-        }
-        .checkbox input {
-          height: 20px;
-          width: 20px;
-          margin-left: 0;
-          margin-right: 8px;
-        }
-      `,
-      css`
-        h3 {
-          margin-bottom: 0.5em;
-        }
-        .row {
-          margin-bottom: 12px;
-          margin-top: 12px;
-          display: block;
-        }
-        .side-by-side {
-          display: flex;
-        }
-        .side-by-side > * {
-          flex: 1 1 0%;
-          padding-right: 4px;
-        }
-        .entity,
-        .add-item {
-          display: flex;
-          align-items: center;
-        }
-        .entity .handle {
-          padding-right: 8px;
-          cursor: move;
-        }
-        .entity ha-entity-picker,
-        .add-item ha-entity-picker {
-          flex-grow: 1;
-        }
-        .add-preset {
-          padding-right: 8px;
-          max-width: 130px;
-        }
-        .remove-icon,
-        .edit-icon,
-        .add-icon {
-          --mdc-icon-button-size: 36px;
-          color: var(--secondary-text-color);
-        }
-        .secondary {
-          font-size: 12px;
-          color: var(--secondary-text-color);
-        }`,
-    ];
+  static get styles(): CSSResultGroup {
+    return css`
+      .row {
+        display: flex;
+        align-items: center;
+        margin: 12px 0;
+      }
+      .row ha-select {
+        flex-grow: 1;
+      }
+      .edit-icon {
+        --mdc-icon-button-size: 36px;
+        --ha-icon-button-size: 36px;
+        color: var(--secondary-text-color);
+      }
+    `;
   }
 }
 

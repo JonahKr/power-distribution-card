@@ -1,34 +1,17 @@
 import { noChange } from 'lit';
-import { AttributePart, directive, Directive, DirectiveParameters } from 'lit/directive.js';
-
-import { deepEqual } from './deep-equal';
+import { type AttributePart, Directive, type DirectiveParameters, directive } from 'lit/directive.js';
 import { ACTION_HANDLER_TAG } from './card-tags';
-import { fireEvent } from './utils';
+import { deepEqual } from './deep-equal';
+import { type ActionHandlerOptions, fireEvent } from './utils';
 
-export const actions = ['more-info', 'toggle', 'navigate', 'url', 'call-service', 'none'] as const;
-
-interface ActionHandlerMock extends HTMLElement {
-  holdTime: number;
-  bind(element: Element, options?: ActionHandlerOptions): void;
-}
 interface ActionHandlerElement extends HTMLElement {
   actionHandler?: {
     options: ActionHandlerOptions;
-    start?: (ev: Event) => void;
     end?: (ev: Event) => void;
-    handleEnter?: (ev: KeyboardEvent) => void;
   };
 }
 
-export interface ActionHandlerOptions {
-  hasHold?: boolean;
-  hasDoubleClick?: boolean;
-  disabled?: boolean;
-}
-
-class ActionHandler extends HTMLElement implements ActionHandlerMock {
-  public holdTime = 500;
-  protected timer?: number;
+class ActionHandler extends HTMLElement {
   private dblClickTimeout?: number;
 
   public bind(element: ActionHandlerElement, options: ActionHandlerOptions = {}) {
@@ -36,9 +19,8 @@ class ActionHandler extends HTMLElement implements ActionHandlerMock {
       return;
     }
 
-    if (element.actionHandler) {
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      element.removeEventListener('click', element.actionHandler.end!);
+    if (element.actionHandler?.end) {
+      element.removeEventListener('click', element.actionHandler.end);
     }
     element.actionHandler = { options };
 
@@ -47,26 +29,23 @@ class ActionHandler extends HTMLElement implements ActionHandlerMock {
     }
 
     element.actionHandler.end = (ev: Event): void => {
-      const target = element; //ev.target as HTMLElement;
       // Prevent mouse event if touch event
       if (ev.cancelable) {
         ev.preventDefault();
       }
-      clearTimeout(this.timer);
-      this.timer = undefined;
       if (options.hasDoubleClick) {
         if ((ev.type === 'click' && (ev as MouseEvent).detail < 2) || !this.dblClickTimeout) {
           this.dblClickTimeout = window.setTimeout(() => {
             this.dblClickTimeout = undefined;
-            fireEvent(target, 'action', { action: 'tap' });
+            fireEvent(element, 'action', { action: 'tap' });
           }, 250);
         } else {
           clearTimeout(this.dblClickTimeout);
           this.dblClickTimeout = undefined;
-          fireEvent(target, 'action', { action: 'double_tap' });
+          fireEvent(element, 'action', { action: 'double_tap' });
         }
       } else {
-        fireEvent(target, 'action', { action: 'tap' });
+        fireEvent(element, 'action', { action: 'tap' });
       }
     };
     element.addEventListener('click', element.actionHandler.end);
@@ -75,33 +54,16 @@ class ActionHandler extends HTMLElement implements ActionHandlerMock {
 
 customElements.define(ACTION_HANDLER_TAG, ActionHandler);
 
-const getActionHandler = (): ActionHandler => {
-  const body = document.body;
-  if (body.querySelector(ACTION_HANDLER_TAG)) {
-    return body.querySelector(ACTION_HANDLER_TAG) as ActionHandler;
-  }
-
-  const actionhandler = document.createElement(ACTION_HANDLER_TAG);
-  body.appendChild(actionhandler);
-
-  return actionhandler as ActionHandler;
-};
-
-export const actionHandlerBind = (element: ActionHandlerElement, options?: ActionHandlerOptions): void => {
-  const actionhandler: ActionHandler = getActionHandler();
-  if (!actionhandler) {
-    return;
-  }
-  actionhandler.bind(element, options);
-};
+const getActionHandler = (): ActionHandler =>
+  document.body.querySelector<ActionHandler>(ACTION_HANDLER_TAG) ??
+  document.body.appendChild(document.createElement(ACTION_HANDLER_TAG) as ActionHandler);
 
 export const actionHandler = directive(
   class extends Directive {
     update(part: AttributePart, [options]: DirectiveParameters<this>) {
-      actionHandlerBind(part.element as ActionHandlerElement, options);
+      getActionHandler().bind(part.element as ActionHandlerElement, options);
       return noChange;
     }
-    // eslint-disable-next-line @typescript-eslint/no-empty-function, @typescript-eslint/no-unused-vars
     render(_options?: ActionHandlerOptions) {}
   },
 );

@@ -1,49 +1,37 @@
-import * as en from './languages/en.json';
+import type { HaFormSchema } from '../editor/ha-form';
 import * as de from './languages/de.json';
-import { HaFormSchema } from '../editor/ha-form';
-import * as sk from './languages/sk.json';
+import * as en from './languages/en.json';
 import * as eu from './languages/eu.json';
+import * as sk from './languages/sk.json';
 
 const languages = {
-  en: en,
-  de: de,
-  sk: sk,
-  eu: eu,
+  en,
+  de,
+  sk,
+  eu,
 };
+
+const lookup = (language, key: string): string => key.split('.').reduce((o, i) => o?.[i], language);
 
 /**
  * Translating Strings to different languages.
  * Thanks to custom-cards/spotify-card
- * @param string The Section-Key Pair
- * @param search String which should be replaced
- * @param replace String to replace with
+ * @param key The Section-Key Pair
  */
-export function localize(string: string, capitalized = false, search = '', replace = ''): string {
+export function localize(key: string, capitalized = false): string {
   const lang = (localStorage.getItem('selectedLanguage') || navigator.language.split('-')[0] || 'en')
     .replace(/['"]+/g, '')
     .replace('-', '_');
 
-  let translated: string;
-  try {
-    translated = string.split('.').reduce((o, i) => o[i], languages[lang]);
-  } catch (e) {
-    translated = string.split('.').reduce((o, i) => o[i], languages['en']) as unknown as string;
-  }
-
-  if (translated === undefined)
-    translated = string.split('.').reduce((o, i) => o[i], languages['en']) as unknown as string;
-
-  if (search !== '' && replace !== '') {
-    translated = translated.replace(search, replace);
-  }
+  const translated = lookup(languages[lang], key) ?? lookup(languages.en, key);
   return capitalized ? capitalizeFirstLetter(translated) : translated;
 }
 
 function capitalizeFirstLetter(string: string) {
-  if (!string) return "";
+  if (!string) return '';
   return string.charAt(0).toUpperCase() + string.slice(1);
 }
 
 export function computeLabel(schema: HaFormSchema) {
-  return `${localize('editor.settings.' + schema.name)} ${!schema.required ? `(${localize('editor.optional')})` : ''}`;
+  return `${localize(`editor.settings.${schema.name}`)} ${!schema.required ? `(${localize('editor.optional')})` : ''}`;
 }

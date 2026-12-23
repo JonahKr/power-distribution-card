@@ -1,6 +1,10 @@
-import { css, html } from 'lit';
+import { css } from 'lit';
 
 export const styles = css`
+  :host {
+    display: block;
+  }
+
   * {
     box-sizing: border-box;
   }
@@ -208,30 +212,20 @@ export const styles = css`
       transform: translateX(19px);
     }
   }
-`;
 
-export const narrow_styles = html`
-  <style>
-    /**********
-    Mobile View
-    **********/
-    .card-content {
-      grid-template-columns: minmax(0, 1fr) minmax(100px, 1fr) minmax(0, 1fr);
-    }
-    .placeholder {
-      height: 114px !important;
-    }
-    item > badge,
-    item > value {
-      display: block;
-      float: none !important;
+  /**********
+  Mobile View
+  **********/
 
-      width: 72px;
-      margin: 0 auto;
-    }
+  :host([narrow]) .placeholder {
+    height: 114px;
+  }
 
-    .arrow {
-      margin: 0px 8px;
-    }
-  </style>
+  :host([narrow]) item > badge,
+  :host([narrow]) item > value {
+    display: block;
+    float: none !important;
+    width: 72px;
+    margin: 0 auto;
+  }
 `;
