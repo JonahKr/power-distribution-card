@@ -1,21 +1,19 @@
-import { fireEvent } from "./fire_event";
-import type { HomeAssistant } from "./homeassistant";
-
-
+import { fireEvent } from './fire_event';
+import type { HomeAssistant } from './homeassistant';
 
 export interface VoiceCommandDialogParams {
-  pipeline_id: "last_used" | "preferred" | string;
+  pipeline_id: 'last_used' | 'preferred' | string;
   start_listening?: boolean;
 }
 
 export const showVoiceCommandDialog = (
   element: HTMLElement,
   hass: HomeAssistant,
-  dialogParams: VoiceCommandDialogParams
+  dialogParams: VoiceCommandDialogParams,
 ): void => {
   if (hass.auth.external?.config.hasAssist) {
     hass.auth.external!.fireMessage({
-      type: "assist/show",
+      type: 'assist/show',
       payload: {
         pipeline_id: dialogParams.pipeline_id,
         // Start listening by default for app
@@ -24,8 +22,8 @@ export const showVoiceCommandDialog = (
     });
     return;
   }
-  fireEvent(element, "show-dialog", {
-    dialogTag: "ha-voice-command-dialog",
+  fireEvent(element, 'show-dialog', {
+    dialogTag: 'ha-voice-command-dialog',
     dialogParams: {
       pipeline_id: dialogParams.pipeline_id,
       // Don't start listening by default for web

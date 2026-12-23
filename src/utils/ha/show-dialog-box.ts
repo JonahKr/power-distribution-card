@@ -1,7 +1,6 @@
 // Derived From: https://github.com/home-assistant/frontend/blob/dev/src/dialogs/generic/show-dialog-box.ts
-import { TemplateResult } from "lit";
-import { fireEvent } from "./fire_event";
-
+import type { TemplateResult } from 'lit';
+import { fireEvent } from './fire_event';
 
 interface BaseDialogBoxParams {
   confirmText?: string;
@@ -33,9 +32,7 @@ export interface PromptDialogParams extends BaseDialogBoxParams {
   inputMax?: number | string;
 }
 
-export interface DialogBoxParams
-  extends ConfirmationDialogParams,
-    PromptDialogParams {
+export interface DialogBoxParams extends ConfirmationDialogParams, PromptDialogParams {
   confirm?: (out?: string) => void;
   confirmation?: boolean;
   prompt?: boolean;
@@ -45,16 +42,16 @@ const showDialogHelper = (
   element: HTMLElement,
   dialogParams: DialogBoxParams,
   extra?: {
-    confirmation?: DialogBoxParams["confirmation"];
-    prompt?: DialogBoxParams["prompt"];
-  }
+    confirmation?: DialogBoxParams['confirmation'];
+    prompt?: DialogBoxParams['prompt'];
+  },
 ) =>
   new Promise((resolve) => {
     const origCancel = dialogParams.cancel;
     const origConfirm = dialogParams.confirm;
 
-    fireEvent(element, "show-dialog", {
-      dialogTag: "dialog-box",
+    fireEvent(element, 'show-dialog', {
+      dialogTag: 'dialog-box',
       dialogParams: {
         ...dialogParams,
         ...extra,
@@ -74,10 +71,7 @@ const showDialogHelper = (
     });
   });
 
-export const showConfirmationDialog = (
-  element: HTMLElement,
-  dialogParams: ConfirmationDialogParams
-) =>
+export const showConfirmationDialog = (element: HTMLElement, dialogParams: ConfirmationDialogParams) =>
   showDialogHelper(element, dialogParams, {
     confirmation: true,
   }) as Promise<boolean>;

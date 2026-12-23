@@ -1,4 +1,4 @@
-import { HomeAssistant } from "./homeassistant";
+import type { HomeAssistant } from './homeassistant';
 
 export type Condition =
   | LocationCondition
@@ -22,49 +22,48 @@ interface BaseCondition {
 }
 
 export interface LocationCondition extends BaseCondition {
-  condition: "location";
+  condition: 'location';
   locations?: string[];
 }
 
 export interface NumericStateCondition extends BaseCondition {
-  condition: "numeric_state";
+  condition: 'numeric_state';
   entity?: string;
   below?: string | number;
   above?: string | number;
 }
 
 export interface StateCondition extends BaseCondition {
-  condition: "state";
+  condition: 'state';
   entity?: string;
   state?: string | string[];
   state_not?: string | string[];
 }
 
 export interface ScreenCondition extends BaseCondition {
-  condition: "screen";
+  condition: 'screen';
   media_query?: string;
 }
 
 export interface UserCondition extends BaseCondition {
-  condition: "user";
+  condition: 'user';
   users?: string[];
 }
 
 export interface OrCondition extends BaseCondition {
-  condition: "or";
+  condition: 'or';
   conditions?: Condition[];
 }
 
 export interface AndCondition extends BaseCondition {
-  condition: "and";
+  condition: 'and';
   conditions?: Condition[];
 }
 
 export interface NotCondition extends BaseCondition {
-  condition: "not";
+  condition: 'not';
   conditions?: Condition[];
 }
-
 
 export interface LovelaceCardConfig {
   index?: number;
@@ -79,8 +78,8 @@ export interface LovelaceCardConfig {
 }
 
 export interface LovelaceLayoutOptions {
-  grid_columns?: number | "full";
-  grid_rows?: number | "auto";
+  grid_columns?: number | 'full';
+  grid_rows?: number | 'auto';
   grid_max_columns?: number;
   grid_min_columns?: number;
   grid_min_rows?: number;
@@ -88,8 +87,8 @@ export interface LovelaceLayoutOptions {
 }
 
 export interface LovelaceGridOptions {
-  columns?: number | "full";
-  rows?: number | "auto";
+  columns?: number | 'full';
+  rows?: number | 'auto';
   max_columns?: number;
   min_columns?: number;
   min_rows?: number;

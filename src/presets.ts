@@ -1,4 +1,4 @@
-import { EntitySettings, PDCConfig } from './types';
+import type { EntitySettings, PDCConfig } from './types';
 
 export type PresetType = (typeof PresetList)[number];
 
@@ -17,7 +17,7 @@ export const PresetList = [
   'placeholder',
 ] as const;
 
-export const PresetObject: { [key: string]: EntitySettings } = {
+export const PresetObject: Record<PresetType, EntitySettings> = {
   battery: {
     consumer: true,
     icon: 'mdi:battery-outline',
